@@ -86,14 +86,22 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Minimal Floating Top Bar — no nav bar clutter */}
-      <header className="fixed top-0 inset-x-0 z-30 pointer-events-none px-5 sm:px-10 py-5 flex items-center justify-between">
+      <header
+        className={`fixed top-0 inset-x-0 pointer-events-none px-5 sm:px-10 py-5 flex items-center justify-between transition-opacity duration-200 ${
+          isCameraOpen || selectedPhoto
+            ? "z-30 opacity-0"
+            : "z-[2147483647] opacity-100"
+        }`}
+      >
         <span className="mono-label text-[#111113] pointer-events-auto">
           GALLERY
         </span>
 
         <GlowingButton
           onClick={() => setIsCameraOpen(true)}
-          className="pointer-events-auto"
+          className={`pointer-events-auto ${
+            isCameraOpen || selectedPhoto ? "" : "z-[2147483647]"
+          }`}
         >
           <CameraIcon />
           <span>CAMERA</span>

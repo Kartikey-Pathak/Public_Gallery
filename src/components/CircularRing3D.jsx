@@ -281,7 +281,7 @@ export default function CircularRing3D({
   });
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div className="relative z-10 isolate w-full flex flex-col items-center">
       {/* 3D Perspective Stage */}
       <div
         ref={stageRef}
