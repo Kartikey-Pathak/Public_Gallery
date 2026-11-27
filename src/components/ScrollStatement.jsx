@@ -7,6 +7,7 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
+import { LinkPreview } from "@/components/ui/link-preview";
 
 function Word({ children, progress, range, italic = false }) {
   const prefersReduced = useReducedMotion();
@@ -18,13 +19,15 @@ function Word({ children, progress, range, italic = false }) {
   const opacity = useTransform(
     progress,
     range,
-    italic ? [0.45, 0.72] : [0.55, 1]
+    italic ? [0.45, 0.75] : [0.55, 1]
   );
 
   if (prefersReduced) {
     return (
       <span
-        className={italic ? "font-serif-italic text-[#111113]/75" : "text-[#111113]"}
+        className={
+          italic ? "font-serif-italic text-[#111113]/75" : "text-[#111113]"
+        }
       >
         {children}{" "}
       </span>
@@ -41,28 +44,36 @@ function Word({ children, progress, range, italic = false }) {
   );
 }
 
-function InlinePill({ src, alt, progress, range }) {
+function InlinePill({ photo, progress, range, onSelectPhoto }) {
   const prefersReduced = useReducedMotion();
   const scale = useTransform(progress, range, [0.9, 1]);
   const opacity = useTransform(progress, range, [0.35, 1]);
 
   return (
-    <motion.span
-      style={prefersReduced ? undefined : { scale, opacity }}
-      className="inline-flex align-baseline mx-1.5 translate-y-[0.12em] overflow-hidden rounded-full w-[2.7em] h-[0.76em] shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+    <LinkPreview
+      imageSrc={photo.url}
+      author={photo.author}
+      caption={photo.caption}
+      onClick={() => onSelectPhoto?.(photo)}
+      className="align-baseline mx-1.5"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        className="w-full h-full object-cover"
-        loading="lazy"
-      />
-    </motion.span>
+      <motion.span
+        style={prefersReduced ? undefined : { scale, opacity }}
+        className="inline-flex translate-y-[0.12em] overflow-hidden rounded-full w-[2.7em] h-[0.76em] shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={photo.url}
+          alt={photo.caption || "Gallery frame"}
+          className="w-full h-full object-cover"
+          loading="lazy"
+        />
+      </motion.span>
+    </LinkPreview>
   );
 }
 
-function StatementBlock({ tokens }) {
+function StatementBlock({ tokens, onSelectPhoto }) {
   const containerRef = useRef(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -74,7 +85,7 @@ function StatementBlock({ tokens }) {
   return (
     <p
       ref={containerRef}
-      className="text-center text-[28px] sm:text-[36px] md:text-[44px] leading-[1.24] tracking-[-0.02em] font-medium max-w-[780px] mx-auto"
+      className="text-center text-[28px] sm:text-[36px] md:text-[44px] leading-[1.28] tracking-[-0.02em] font-medium max-w-[820px] mx-auto overflow-visible"
     >
       {tokens.map((token, idx) => {
         const start = idx / total;
@@ -84,10 +95,10 @@ function StatementBlock({ tokens }) {
           return (
             <InlinePill
               key={`pill-${idx}`}
-              src={token.src}
-              alt={token.alt}
+              photo={token.photo}
               progress={scrollYProgress}
               range={[start, end]}
+              onSelectPhoto={onSelectPhoto}
             />
           );
         }
@@ -107,15 +118,21 @@ function StatementBlock({ tokens }) {
   );
 }
 
-export default function ScrollStatement({ photos = [] }) {
-  const pillOne = photos[0] || {
-    url: "/frames/frame-1.jpg",
-    caption: "Captured frame",
-  };
-  const pillTwo = photos[1] || photos[0] || {
-    url: "/frames/frame-3.jpg",
-    caption: "Captured frame",
-  };
+export default function ScrollStatement({ photos = [], onSelectPhoto }) {
+  const frameAt = (idx, fallbackUrl) =>
+    photos[idx] ||
+    photos[idx % Math.max(1, photos.length)] || {
+      id: `fallback-${idx}`,
+      url: fallbackUrl,
+      author: "Gallery Archive",
+      caption: "Captured frame",
+    };
+
+  const f0 = frameAt(0, "/frames/frame-1.jpg");
+  const f1 = frameAt(1, "/frames/frame-2.jpg");
+  const f3 = frameAt(3, "/frames/frame-4.jpg");
+  const f4 = frameAt(4, "/frames/frame-5.jpg");
+  const f5 = frameAt(5, "/frames/frame-6.jpg");
 
   const statements = [
     [
@@ -125,8 +142,9 @@ export default function ScrollStatement({ photos = [] }) {
       { text: "Someone" },
       { text: "stops" },
       { text: "for" },
-      { text: "the" },
-      { text: "light." },
+      { type: "pill", photo: f0 },
+      { text: "the", italic: true },
+      { text: "light.", italic: true },
     ],
     [
       { text: "A" },
@@ -134,10 +152,35 @@ export default function ScrollStatement({ photos = [] }) {
       { text: "corner." },
       { text: "A" },
       { text: "sky" },
-      { type: "pill", src: pillOne.url, alt: pillOne.caption || "Gallery frame" },
+      { type: "pill", photo: f1 },
       { text: "that", italic: true },
       { text: "wouldn't", italic: true },
       { text: "wait.", italic: true },
+    ],
+    [
+      { text: "Empty" },
+      { text: "roads" },
+      { text: "at" },
+      { text: "dusk." },
+      { text: "Rooms" },
+      { text: "where" },
+      { type: "pill", photo: f4 },
+      { text: "a", italic: true },
+      { text: "warm", italic: true },
+      { text: "lamp", italic: true },
+      { text: "still" },
+      { text: "burns." },
+    ],
+    [
+      { text: "Moments" },
+      { text: "too" },
+      { text: "ordinary" },
+      { text: "to" },
+      { text: "explain," },
+      { type: "pill", photo: f3 },
+      { text: "kept", italic: true },
+      { text: "in", italic: true },
+      { text: "passing.", italic: true },
     ],
     [
       { text: "One" },
@@ -145,7 +188,7 @@ export default function ScrollStatement({ photos = [] }) {
       { text: "click," },
       { text: "left" },
       { text: "here" },
-      { type: "pill", src: pillTwo.url, alt: pillTwo.caption || "Gallery frame" },
+      { type: "pill", photo: f5 },
       { text: "for", italic: true },
       { text: "whoever", italic: true },
       { text: "arrives", italic: true },
@@ -156,10 +199,14 @@ export default function ScrollStatement({ photos = [] }) {
   return (
     <section
       aria-label="Gallery statement"
-      className="px-6 sm:px-12 py-28 sm:py-40 flex flex-col gap-20 sm:gap-28 max-w-[1200px] mx-auto"
+      className="px-6 sm:px-12 py-28 sm:py-40 flex flex-col gap-20 sm:gap-28 max-w-[1200px] mx-auto overflow-visible"
     >
       {statements.map((tokens, i) => (
-        <StatementBlock key={i} tokens={tokens} />
+        <StatementBlock
+          key={i}
+          tokens={tokens}
+          onSelectPhoto={onSelectPhoto}
+        />
       ))}
     </section>
   );

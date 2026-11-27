@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "motion/react";
+import { useMemo, useState } from "react";
+import { LayoutGrid } from "@/components/ui/layout-grid";
+import { GlowingButton } from "@/components/ui/glowing-effect";
 
 function formatShortDate(iso) {
   if (!iso) return "";
@@ -9,10 +10,24 @@ function formatShortDate(iso) {
     return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
+      year: "numeric",
     }).format(new Date(iso));
   } catch {
     return "";
   }
+}
+
+function getBentoSpan(index, total) {
+  if (total === 1) return "md:col-span-3";
+  if (total === 3 && index < 3) return "md:col-span-1";
+
+  const pos = index % 4;
+  const isLast = index === total - 1;
+
+  if (isLast && pos === 0) return "md:col-span-3";
+  if (isLast && pos === 2) return "md:col-span-2";
+
+  return pos === 0 || pos === 3 ? "md:col-span-2" : "col-span-1";
 }
 
 export default function GalleryArchive({
@@ -23,10 +38,75 @@ export default function GalleryArchive({
 }) {
   const [filter, setFilter] = useState("all");
 
-  const visiblePhotos =
-    filter === "community"
-      ? photos.filter((p) => !p.isStarter)
-      : photos;
+  const visiblePhotos = useMemo(
+    () =>
+      filter === "community" ? photos.filter((p) => !p.isStarter) : photos,
+    [filter, photos]
+  );
+
+  const cards = useMemo(
+    () =>
+      visiblePhotos.map((photo, idx) => ({
+        id: photo.id,
+        thumbnail: photo.url,
+        alt: photo.caption || `Captured by ${photo.author || "Anonymous"}`,
+        className: getBentoSpan(idx, visiblePhotos.length),
+        preview: (
+          <div className="space-y-1.5">
+            {photo.caption ? (
+              <p className="text-[16px] sm:text-[18px] leading-snug font-medium text-[#f1f0ed] line-clamp-1">
+                {photo.caption}
+              </p>
+            ) : null}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="mono-label text-[#f1f0ed]/90 truncate">
+                {photo.author || "Anonymous"}
+              </span>
+              <span className="mono-label text-[#f1f0ed]/70 shrink-0">
+                {photo.isStarter ? "CURATED" : formatShortDate(photo.createdAt)}
+              </span>
+            </div>
+          </div>
+        ),
+        content: (closeExpanded) => (
+          <div className="space-y-2.5 text-[#f1f0ed]">
+            <div className="flex items-center gap-3">
+              <span className="mono-label text-[#f1f0ed]/75">
+                {photo.isStarter ? "CURATED ARCHIVE" : "VISITOR CAPTURE"}
+              </span>
+              <span className="mono-label text-[#f1f0ed]/60">
+                {formatShortDate(photo.createdAt)}
+              </span>
+            </div>
+
+            <p className="text-[22px] sm:text-[30px] leading-[1.15] tracking-[-0.02em] font-medium">
+              {photo.author || "Anonymous"}
+            </p>
+
+            {photo.caption ? (
+              <p className="text-[14px] sm:text-[15px] text-[#f1f0ed]/80 max-w-lg leading-relaxed">
+                {photo.caption}
+              </p>
+            ) : null}
+
+            <div className="pt-1">
+              <GlowingButton
+                surface="glass"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeExpanded?.();
+                  onSelectPhoto?.(photo);
+                }}
+                buttonClassName="px-3.5 py-1.5"
+              >
+                INSPECT FULL FRAME →
+              </GlowingButton>
+            </div>
+          </div>
+        ),
+      })),
+    [visiblePhotos, onSelectPhoto]
+  );
 
   return (
     <section
@@ -43,88 +123,34 @@ export default function GalleryArchive({
           </span>
         </div>
 
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           {communityCount > 0 ? (
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
+            <div className="flex items-center gap-2.5">
+              <GlowingButton
                 onClick={() => setFilter("all")}
-                className={`mono-label cursor-pointer transition-colors ${
-                  filter === "all"
-                    ? "text-[#111113] underline underline-offset-4"
-                    : "text-[#6b6b6b] hover:text-[#111113]"
-                }`}
+                surface={filter === "all" ? "ink" : "light"}
+                buttonClassName="px-3 py-1.5"
               >
                 ALL
-              </button>
-              <button
-                type="button"
+              </GlowingButton>
+              <GlowingButton
                 onClick={() => setFilter("community")}
-                className={`mono-label cursor-pointer transition-colors ${
-                  filter === "community"
-                    ? "text-[#111113] underline underline-offset-4"
-                    : "text-[#6b6b6b] hover:text-[#111113]"
-                }`}
+                surface={filter === "community" ? "ink" : "light"}
+                buttonClassName="px-3 py-1.5"
               >
                 COMMUNITY ({communityCount})
-              </button>
+              </GlowingButton>
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={onOpenCamera}
-            className="mono-label text-[#111113] border border-[#dcdbd7] hover:border-[#111113] px-3.5 py-2 rounded-full transition-colors cursor-pointer"
-          >
+          <GlowingButton onClick={onOpenCamera}>
             + CAPTURE FRAME
-          </button>
+          </GlowingButton>
         </div>
       </div>
 
-      {/* Editorial Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-        {visiblePhotos.map((photo, idx) => (
-          <motion.button
-            key={photo.id}
-            type="button"
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{
-              duration: 0.6,
-              delay: (idx % 3) * 0.06,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            onClick={() => onSelectPhoto?.(photo)}
-            className="group text-left focus:outline-none cursor-pointer"
-          >
-            <div className="aspect-[16/10] w-full rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-[0_10px_30px_rgba(0,0,0,0.1),0_2px_6px_rgba(0,0,0,0.05)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photo.url}
-                alt={photo.caption || `Captured by ${photo.author}`}
-                loading="lazy"
-                className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
-              />
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between gap-3">
-              <span className="mono-label text-[#111113] truncate">
-                {photo.author || "Anonymous"}
-              </span>
-              <span className="mono-label text-[#6b6b6b] shrink-0">
-                {photo.isStarter ? "CURATED" : formatShortDate(photo.createdAt)}
-              </span>
-            </div>
-
-            {photo.caption ? (
-              <p className="mt-1 text-[13px] text-[#6b6b6b] line-clamp-1">
-                {photo.caption}
-              </p>
-            ) : null}
-          </motion.button>
-        ))}
-      </div>
+      {/* Interactive Bento Layout Grid */}
+      <LayoutGrid cards={cards} />
     </section>
   );
 }

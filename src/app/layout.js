@@ -20,7 +20,7 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata = {
-  title: "The Vault — Public Gallery",
+  title: "Gallery — Public Archive",
   description:
     "A calm, public gallery of frames captured and shared by visitors.",
 };

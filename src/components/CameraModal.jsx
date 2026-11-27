@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { GlowingButton, GlowingEffect } from "@/components/ui/glowing-effect";
 import { useLenis } from "./LenisProvider";
 
 export default function CameraModal({ isOpen, onClose, onSaved }) {
@@ -236,14 +237,13 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
                   {previewUrl ? "REVIEW FRAME" : "CAMERA SHUTTER"}
                 </span>
               </div>
-              <button
-                type="button"
+              <GlowingButton
                 onClick={handleClose}
                 disabled={isSaving}
-                className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors cursor-pointer disabled:opacity-40"
+                buttonClassName="px-3 py-1.5"
               >
                 CLOSE [ESC]
-              </button>
+              </GlowingButton>
             </div>
 
             {/* Body */}
@@ -340,58 +340,70 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
                   ) : null}
 
                   <div className="flex items-center justify-between pt-2">
-                    <button
-                      type="button"
+                    <GlowingButton
                       onClick={handleRetake}
                       disabled={isSaving}
-                      className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors cursor-pointer disabled:opacity-40"
+                      buttonClassName="px-3.5 py-2"
                     >
                       ← RETAKE
-                    </button>
+                    </GlowingButton>
 
-                    <button
+                    <GlowingButton
                       type="submit"
+                      surface="ink"
                       disabled={isSaving}
-                      className="mono-label px-5 py-2.5 rounded-full border border-[#111113] bg-[#111113] text-[#f1f0ed] hover:bg-transparent hover:text-[#111113] transition-colors cursor-pointer disabled:opacity-50"
+                      buttonClassName="px-5 py-2.5"
                     >
-                      {isSaving ? "SAVING TO VAULT…" : "SAVE TO GALLERY"}
-                    </button>
+                      {isSaving ? "SAVING TO GALLERY…" : "SAVE TO GALLERY"}
+                    </GlowingButton>
                   </div>
                 </form>
               ) : (
                 <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
+                  <GlowingButton
                     onClick={() =>
                       setFacingMode((m) =>
                         m === "environment" ? "user" : "environment"
                       )
                     }
                     disabled={!cameraReady}
-                    className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors cursor-pointer disabled:opacity-30"
+                    buttonClassName="px-3.5 py-2"
                   >
                     FLIP LENS
-                  </button>
+                  </GlowingButton>
 
                   {/* Shutter trigger */}
-                  <motion.button
-                    type="button"
-                    onClick={handleCapture}
-                    disabled={!cameraReady}
-                    whileTap={{ scale: 0.92 }}
-                    aria-label="Take photo"
-                    className="w-14 h-14 rounded-full border border-[#111113] p-1 flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  <div
+                    className={`relative rounded-full border border-[#dcdbd7] p-[2px] ${
+                      !cameraReady ? "opacity-40" : ""
+                    }`}
                   >
-                    <span className="w-full h-full rounded-full bg-[#111113] transition-transform" />
-                  </motion.button>
+                    <GlowingEffect
+                      spread={40}
+                      glow={true}
+                      disabled={!cameraReady}
+                      proximity={64}
+                      inactiveZone={0.01}
+                      borderWidth={2}
+                    />
+                    <motion.button
+                      type="button"
+                      onClick={handleCapture}
+                      disabled={!cameraReady}
+                      whileTap={{ scale: 0.92 }}
+                      aria-label="Take photo"
+                      className="relative z-10 w-14 h-14 rounded-full border border-[#111113] bg-[#f1f0ed] p-1 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <span className="w-full h-full rounded-full bg-[#111113] transition-transform" />
+                    </motion.button>
+                  </div>
 
-                  <button
-                    type="button"
+                  <GlowingButton
                     onClick={() => fileInputRef.current?.click()}
-                    className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors cursor-pointer"
+                    buttonClassName="px-3.5 py-2"
                   >
                     CHOOSE FILE
-                  </button>
+                  </GlowingButton>
                 </div>
               )}
             </div>

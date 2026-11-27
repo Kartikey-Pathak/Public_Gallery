@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { GlowingButton } from "@/components/ui/glowing-effect";
 import { useLenis } from "./LenisProvider";
 
 function formatFrameDate(iso) {
@@ -56,41 +57,44 @@ export default function PhotoLightbox({
           role="dialog"
           aria-modal="true"
           aria-label="Inspect captured frame"
-          className="fixed inset-0 z-50 bg-[#f1f0ed]/95 backdrop-blur-xs flex flex-col justify-between p-5 sm:p-10"
+          className="fixed inset-0 z-50 bg-[#111113]/42 backdrop-blur-2xl backdrop-saturate-150 flex flex-col justify-between p-5 sm:p-10 cursor-pointer"
         >
           {/* Top bar */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between w-full max-w-[1200px] mx-auto"
-          >
-            <span className="mono-label text-[#6b6b6b]">
+          <div className="flex items-center justify-between w-full max-w-[1200px] mx-auto pointer-events-none">
+            <span className="mono-label text-[#f1f0ed]/85 pointer-events-auto" onClick={(e) => e.stopPropagation()}>
               {photo.isStarter ? "CURATED ARCHIVE" : "PUBLIC CAPTURE"}
             </span>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mono-label text-[#111113] border border-[#dcdbd7] hover:border-[#111113] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+            <GlowingButton
+              surface="glass"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="pointer-events-auto"
+              buttonClassName="px-3.5 py-1.5"
             >
               CLOSE [ESC]
-            </button>
+            </GlowingButton>
           </div>
 
-          {/* Center image */}
+          {/* Center image — clicking anywhere in empty space around the image closes */}
           <motion.div
             key={photo.id}
             initial={{ opacity: 0, y: 12, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(e) => e.stopPropagation()}
             className="flex-1 flex items-center justify-center my-6 min-h-0"
           >
-            <div className="relative max-h-full max-w-[1040px] flex flex-col items-center">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-h-full max-w-[1040px] flex flex-col items-center cursor-default"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photo.url}
                 alt={photo.caption || `Captured by ${photo.author}`}
-                className="max-h-[68vh] w-auto max-w-full object-contain rounded-[6px] shadow-[0_18px_50px_rgba(0,0,0,0.14)]"
+                className="max-h-[68vh] w-auto max-w-full object-contain rounded-[6px] shadow-[0_24px_70px_rgba(0,0,0,0.35)]"
               />
             </div>
           </motion.div>
@@ -98,40 +102,40 @@ export default function PhotoLightbox({
           {/* Bottom meta + nav */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[1200px] mx-auto border-t border-[#dcdbd7] pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+            className="w-full max-w-[1200px] mx-auto border-t border-[#f1f0ed]/20 pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4 cursor-default"
           >
             <div className="space-y-1">
               <div className="flex items-center gap-3">
-                <span className="mono-label text-[#111113]">
+                <span className="mono-label text-[#f1f0ed]">
                   {photo.author || "Anonymous"}
                 </span>
-                <span className="mono-label text-[#6b6b6b]">
+                <span className="mono-label text-[#f1f0ed]/70">
                   {formatFrameDate(photo.createdAt)}
                 </span>
               </div>
               {photo.caption ? (
-                <p className="text-[14px] text-[#6b6b6b] max-w-[540px]">
+                <p className="text-[14px] text-[#f1f0ed]/80 max-w-[540px]">
                   {photo.caption}
                 </p>
               ) : null}
             </div>
 
             {hasMultiple ? (
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
+              <div className="flex items-center gap-3">
+                <GlowingButton
+                  surface="glass"
                   onClick={onPrev}
-                  className="mono-label text-[#111113] border border-[#dcdbd7] hover:border-[#111113] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+                  buttonClassName="px-3.5 py-1.5"
                 >
                   ← PREV
-                </button>
-                <button
-                  type="button"
+                </GlowingButton>
+                <GlowingButton
+                  surface="glass"
                   onClick={onNext}
-                  className="mono-label text-[#111113] border border-[#dcdbd7] hover:border-[#111113] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+                  buttonClassName="px-3.5 py-1.5"
                 >
                   NEXT →
-                </button>
+                </GlowingButton>
               </div>
             ) : null}
           </div>

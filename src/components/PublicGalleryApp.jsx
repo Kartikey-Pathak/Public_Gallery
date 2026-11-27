@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { STARTER_FRAMES } from "@/lib/starterFrames";
+import { GlowingButton } from "@/components/ui/glowing-effect";
+import { FlipWords } from "@/components/ui/flip-words";
 import { useLenis } from "./LenisProvider";
 import CircularRing3D from "./CircularRing3D";
 import ScrollStatement from "./ScrollStatement";
@@ -30,6 +32,14 @@ function CameraIcon() {
   );
 }
 
+const HERO_WORDS = [
+  "paused for.",
+  "waited for.",
+  "held onto.",
+  "returned to.",
+  "noticed.",
+];
+
 export default function PublicGalleryApp({ initialPhotos = [] }) {
   const prefersReduced = useReducedMotion();
   const lenis = useLenis();
@@ -43,8 +53,7 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
     if (communityPhotos.length >= 8) {
       return communityPhotos;
     }
-    const needed = Math.max(0, 6 - communityPhotos.length);
-    return [...communityPhotos, ...STARTER_FRAMES.slice(0, Math.max(needed, STARTER_FRAMES.length))];
+    return [...communityPhotos, ...STARTER_FRAMES];
   }, [communityPhotos]);
 
   const selectedIndex = useMemo(
@@ -79,47 +88,51 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
       {/* Minimal Floating Top Bar — no nav bar clutter */}
       <header className="fixed top-0 inset-x-0 z-30 pointer-events-none px-5 sm:px-10 py-5 flex items-center justify-between">
         <span className="mono-label text-[#111113] pointer-events-auto">
-          THE-VAULT
+          GALLERY
         </span>
 
-        <button
-          type="button"
+        <GlowingButton
           onClick={() => setIsCameraOpen(true)}
-          className="pointer-events-auto inline-flex items-center gap-2 mono-label text-[#111113] bg-[#f1f0ed]/90 backdrop-blur-xs border border-[#dcdbd7] hover:border-[#111113] px-3.5 py-2 rounded-full transition-colors cursor-pointer"
+          className="pointer-events-auto"
         >
           <CameraIcon />
           <span>CAMERA</span>
-        </button>
+        </GlowingButton>
       </header>
 
       <main className="flex-1">
         {/* Hero Section with Centered Headline + 3D Grabbable Circular Ring */}
-        <section className="relative min-h-[100svh] flex flex-col justify-between pt-24 sm:pt-28 pb-10 px-4 sm:px-8">
+        <section className="relative min-h-[100svh] flex flex-col justify-between pt-20 sm:pt-24 pb-8 sm:pb-10 overflow-x-clip">
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center max-w-[680px] mx-auto space-y-3"
+            className="text-center max-w-[680px] mx-auto px-4 sm:px-8 space-y-2.5 sm:space-y-3"
           >
-            <h1 className="text-[40px] sm:text-[56px] md:text-[64px] leading-[1.04] tracking-[-0.025em] font-medium text-[#111113]">
+            <h1 className="text-[36px] sm:text-[54px] md:text-[64px] leading-[1.04] tracking-[-0.025em] font-medium text-[#111113]">
               Places people
               <br />
-              <span className="font-serif-italic font-normal">paused for.</span>
+              <span className="relative inline-flex justify-center min-h-[1.08em]">
+                <FlipWords
+                  words={HERO_WORDS}
+                  duration={3200}
+                  className="font-serif-italic font-normal text-[#111113]"
+                />
+              </span>
             </h1>
-            <p className="text-[13px] sm:text-[14px] text-[#6b6b6b]">
-              A public gallery of quiet frames.{" "}
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center justify-center gap-3 text-[13px] sm:text-[14px] text-[#6b6b6b]">
+              <span>A public gallery of quiet frames.</span>
+              <GlowingButton
                 onClick={() => setIsCameraOpen(true)}
-                className="text-[#111113] underline underline-offset-4 decoration-[#dcdbd7] hover:decoration-[#111113] transition-colors cursor-pointer"
+                buttonClassName="px-3 py-1.5"
               >
                 Leave yours →
-              </button>
-            </p>
+              </GlowingButton>
+            </div>
           </motion.div>
 
           {/* 3D Circular Grabbable + Scroll-Driven Gallery */}
-          <div className="my-auto py-4">
+          <div className="my-auto py-2 sm:py-4 w-full">
             <CircularRing3D
               photos={displayPhotos}
               focusTrigger={ringFocusTrigger}
@@ -128,13 +141,12 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
           </div>
 
           {/* Quiet Hero Footer Hint */}
-          <div className="max-w-[1280px] w-full mx-auto px-2 sm:px-8 flex items-center justify-between">
+          <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-10 flex items-center justify-between">
             <span className="mono-label text-[#6b6b6b]">
               {String(communityPhotos.length).padStart(2, "0")} VISITOR{" "}
               {communityPhotos.length === 1 ? "FRAME" : "FRAMES"}
             </span>
-            <button
-              type="button"
+            <GlowingButton
               onClick={() => {
                 if (lenis) {
                   lenis.scrollTo("#archive", { duration: 1.3 });
@@ -144,15 +156,18 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
                     ?.scrollIntoView({ behavior: "smooth" });
                 }
               }}
-              className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors cursor-pointer"
+              buttonClassName="px-3 py-1.5"
             >
               SCROLL ↓
-            </button>
+            </GlowingButton>
           </div>
         </section>
 
         {/* Scroll-revealed Editorial Statement */}
-        <ScrollStatement photos={displayPhotos} />
+        <ScrollStatement
+          photos={displayPhotos}
+          onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
+        />
 
         {/* Public Archive Grid */}
         <GalleryArchive

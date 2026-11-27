@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useAnimationFrame, useReducedMotion } from "motion/react";
+import { GlowingButton } from "@/components/ui/glowing-effect";
 import { useLenis } from "./LenisProvider";
+
+function wrapSignedDistance(index, position, total) {
+  if (total <= 0) return 0;
+  let d = (((index - position) % total) + total) % total;
+  if (d > total / 2) d -= total;
+  return d;
+}
 
 export default function CircularRing3D({
   photos = [],
@@ -11,12 +19,13 @@ export default function CircularRing3D({
 }) {
   const stageRef = useRef(null);
   const cardRefs = useRef([]);
+  const blurVeilRef = useRef(null);
   const prefersReduced = useReducedMotion();
   const lenis = useLenis();
 
-  // Ring physics refs (mutated at 60fps with zero React re-renders)
-  const angleRef = useRef(0);
-  const targetAngleRef = useRef(0);
+  // Continuous index position around the circular wheel (1.0 = 1 card slot)
+  const positionRef = useRef(0);
+  const targetPositionRef = useRef(0);
   const velocityRef = useRef(0);
   const isDraggingRef = useRef(false);
   const lastPointerXRef = useRef(0);
@@ -28,12 +37,13 @@ export default function CircularRing3D({
   const pointerOffsetRef = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
 
   const [isGrabbing, setIsGrabbing] = useState(false);
-  const [stageWidth, setStageWidth] = useState(1100);
+  const [stageWidth, setStageWidth] = useState(1150);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activeIndexRef = useRef(0);
 
-  const ringPhotos = photos.slice(0, 12);
+  const ringPhotos = photos;
   const count = ringPhotos.length;
 
-  // Measure stage for responsive 3D radius
   useEffect(() => {
     const updateSize = () => {
       if (stageRef.current) {
@@ -45,17 +55,16 @@ export default function CircularRing3D({
     return () => window.removeEventListener("resize", updateSize);
   }, []);
 
-  // Rotate cleanly to front card (index 0) when a new photo is captured
+  // Sweep cleanly to index 0 when a new visitor capture is added
   useEffect(() => {
-    if (focusTrigger === 0) return;
-    const current = targetAngleRef.current;
-    const twoPi = Math.PI * 2;
-    const nearestFullTurn = Math.round(current / twoPi) * twoPi;
-    targetAngleRef.current = nearestFullTurn;
+    if (focusTrigger === 0 || count === 0) return;
+    const current = targetPositionRef.current;
+    const nearestCycle = Math.round(current / count) * count;
+    targetPositionRef.current = nearestCycle;
     velocityRef.current = 0;
-  }, [focusTrigger]);
+  }, [focusTrigger, count]);
 
-  // Couple Lenis smooth scroll to 3D circular rotation
+  // Couple Lenis smooth scroll to circular wheel rotation
   useEffect(() => {
     if (prefersReduced) return;
 
@@ -64,7 +73,7 @@ export default function CircularRing3D({
       const onLenisScroll = ({ scroll }) => {
         const delta = scroll - lastScrollYRef.current;
         lastScrollYRef.current = scroll;
-        targetAngleRef.current += delta * 0.0022;
+        targetPositionRef.current += delta * 0.0042;
       };
       lenis.on("scroll", onLenisScroll);
       return () => {
@@ -77,13 +86,13 @@ export default function CircularRing3D({
       const y = window.scrollY || 0;
       const delta = y - lastScrollYRef.current;
       lastScrollYRef.current = y;
-      targetAngleRef.current += delta * 0.0022;
+      targetPositionRef.current += delta * 0.0042;
     };
     window.addEventListener("scroll", onWindowScroll, { passive: true });
     return () => window.removeEventListener("scroll", onWindowScroll);
   }, [lenis, prefersReduced]);
 
-  // Global drag tracking so pointer release outside stage always cleans up
+  // Global pointer drag tracking with throw momentum
   useEffect(() => {
     const handlePointerMove = (e) => {
       if (stageRef.current) {
@@ -101,12 +110,12 @@ export default function CircularRing3D({
       const dt = Math.max(8, now - lastMoveTimeRef.current);
 
       dragDistanceRef.current += Math.abs(dx);
-      const angleDelta = dx * 0.0052;
-      targetAngleRef.current += angleDelta;
-      angleRef.current += angleDelta * 0.65;
+      // Dragging right pulls left cards forward (natural grab feel)
+      const slotDelta = -dx * 0.009;
+      targetPositionRef.current += slotDelta;
+      positionRef.current += slotDelta * 0.7;
 
-      // Angular velocity per ~16ms frame
-      const instVelocity = (angleDelta / dt) * 16.667;
+      const instVelocity = (slotDelta / dt) * 16.667;
       velocityRef.current = velocityRef.current * 0.45 + instVelocity * 0.55;
 
       lastPointerXRef.current = e.clientX;
@@ -140,7 +149,6 @@ export default function CircularRing3D({
   };
 
   const handleWheel = (e) => {
-    // Allow horizontal trackpad swipes or shift+wheel to spin the ring directly
     const horizontalDelta =
       Math.abs(e.deltaX) > Math.abs(e.deltaY)
         ? e.deltaX
@@ -148,38 +156,41 @@ export default function CircularRing3D({
           ? e.deltaY
           : 0;
     if (horizontalDelta !== 0) {
-      targetAngleRef.current -= horizontalDelta * 0.0025;
+      targetPositionRef.current += horizontalDelta * 0.0045;
     }
   };
 
-  const nudgeRing = useCallback(
-    (direction) => {
-      const step = count > 0 ? (Math.PI * 2) / count : Math.PI / 4;
-      targetAngleRef.current += direction * step;
-    },
-    [count]
-  );
+  const nudgeRing = useCallback((step) => {
+    targetPositionRef.current += step;
+  }, []);
 
-  // 60fps 3D circle layout & depth projection
+  // 60fps 3D circular projection with fixed angular spacing so cards never clutter
   useAnimationFrame((_, delta) => {
     if (count === 0) return;
 
     const dt = Math.min(delta, 48) / 16.667;
 
     if (!isDraggingRef.current) {
-      targetAngleRef.current += velocityRef.current * dt;
+      targetPositionRef.current += velocityRef.current * dt;
       velocityRef.current *= Math.pow(0.92, dt);
-      if (Math.abs(velocityRef.current) < 0.00005) {
+      if (Math.abs(velocityRef.current) < 0.0001) {
         velocityRef.current = 0;
       }
 
       if (!prefersReduced && velocityRef.current === 0) {
-        targetAngleRef.current += 0.00045 * dt;
+        targetPositionRef.current += 0.0012 * dt;
       }
     }
 
     const follow = prefersReduced ? 0.35 : 1 - Math.pow(0.84, dt);
-    angleRef.current += (targetAngleRef.current - angleRef.current) * follow;
+    positionRef.current += (targetPositionRef.current - positionRef.current) * follow;
+
+    // Update centered index indicator only when it actually changes
+    const frontIdx = ((Math.round(positionRef.current) % count) + count) % count;
+    if (frontIdx !== activeIndexRef.current) {
+      activeIndexRef.current = frontIdx;
+      setActiveIndex(frontIdx);
+    }
 
     // Smooth cursor parallax
     const p = pointerOffsetRef.current;
@@ -187,37 +198,85 @@ export default function CircularRing3D({
     p.y += (p.ty - p.y) * 0.08 * dt;
 
     const isMobile = stageWidth < 640;
+    const isTablet = stageWidth >= 640 && stageWidth < 1024;
+    // Calibrated circular slot counts per breakpoint so larger cards always have clean breathing room
+    const ringSlots = isMobile ? 5 : isTablet ? 6 : 7;
+    const effectiveSlots = Math.min(count, ringSlots);
+    const slotAngle = (Math.PI * 2) / Math.max(1, effectiveSlots);
+    const maxVisibleSlots = effectiveSlots / 2;
+
     const radiusX = isMobile
-      ? Math.max(135, stageWidth * 0.38)
-      : Math.min(440, stageWidth * 0.36);
-    const radiusZ = isMobile ? 130 : Math.min(250, stageWidth * 0.22);
-    const arcLiftY = isMobile ? 18 : 30;
+      ? Math.max(168, stageWidth * 0.46)
+      : isTablet
+        ? Math.max(275, stageWidth * 0.42)
+        : Math.min(545, stageWidth * 0.41);
+    const radiusZ = isMobile ? 160 : isTablet ? 220 : Math.min(310, stageWidth * 0.25);
+    const arcLiftY = isMobile ? 18 : isTablet ? 26 : 36;
+
+    // Position the back blur veil right between foreground cards and receding back cards
+    if (blurVeilRef.current) {
+      const veilZ = -radiusZ * 1.18;
+      blurVeilRef.current.style.transform = `translate3d(0px, -14px, ${veilZ.toFixed(1)}px)`;
+    }
 
     for (let i = 0; i < count; i++) {
       const el = cardRefs.current[i];
       if (!el) continue;
 
-      const theta = angleRef.current + (i / count) * Math.PI * 2;
+      const d = wrapSignedDistance(i, positionRef.current, count);
+      const absD = Math.abs(d);
+
+      // Cards beyond the back half of the circular drum stay tucked invisibly behind the back blur
+      if (count > ringSlots && absD > maxVisibleSlots + 0.15) {
+        el.style.opacity = "0";
+        el.style.pointerEvents = "none";
+        el.style.zIndex = "1";
+        el.style.transform = `translate3d(0px, -30px, ${(-radiusZ * 2).toFixed(1)}px) scale(0.55)`;
+        continue;
+      }
+
+      const theta = d * slotAngle;
       const sinT = Math.sin(theta);
       const cosT = Math.cos(theta);
 
-      const depthFactor = (cosT + 1) / 2; // 0 (back) -> 1 (front)
-      const x = sinT * radiusX + (prefersReduced ? 0 : p.x * (12 + depthFactor * 26));
+      // 0 (back) -> 1 (front center)
+      const depthFactor = (cosT + 1) / 2;
+
+      const x =
+        sinT * radiusX +
+        (prefersReduced ? 0 : p.x * (10 + depthFactor * 26));
       const z = (cosT - 1) * radiusZ;
       const y =
         -cosT * arcLiftY +
-        Math.sin(theta * 2) * 5 +
-        (prefersReduced ? 0 : p.y * (8 + depthFactor * 16));
+        Math.sin(theta * 2) * 4 +
+        (prefersReduced ? 0 : p.y * (6 + depthFactor * 16));
 
-      const rotateY = sinT * 34;
+      const rotateY = sinT * (isMobile ? 42 : 34);
       const rotateX = -cosT * 3.5;
-      const scale = (isMobile ? 0.68 : 0.66) + depthFactor * 0.38;
-      const opacity = 0.34 + depthFactor * 0.66;
+      const scale = (isMobile ? 0.64 : 0.65) + depthFactor * 0.4;
+
+      // Softly fade cards as they pass behind the back blur plane
+      let opacity = 0.22 + Math.pow(depthFactor, 1.35) * 0.78;
+      if (count > ringSlots && absD > maxVisibleSlots - 0.65) {
+        const edgeFade = Math.max(
+          0,
+          1 - (absD - (maxVisibleSlots - 0.65)) / 0.8
+        );
+        opacity *= edgeFade;
+      }
+
+      // Blur veil sits at zIndex 95 (around depthFactor ~ 0.42); back cards drop behind it
       const zIndex = Math.round(depthFactor * 200) + 10;
+      const isBehindVeil = depthFactor < 0.42;
+      const cardBlur = isBehindVeil
+        ? Math.min(7, (0.42 - depthFactor) * 18)
+        : 0;
 
       el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotateY.toFixed(2)}deg) rotateX(${rotateX.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
       el.style.opacity = opacity.toFixed(3);
       el.style.zIndex = String(zIndex);
+      el.style.filter = cardBlur > 0.2 ? `blur(${cardBlur.toFixed(1)}px)` : "none";
+      el.style.pointerEvents = opacity > 0.28 && !isBehindVeil ? "auto" : "none";
     }
   });
 
@@ -234,11 +293,11 @@ export default function CircularRing3D({
         }}
         role="region"
         aria-label="3D circular photo gallery. Drag left or right to rotate."
-        className={`relative w-full h-[320px] sm:h-[400px] md:h-[450px] select-none touch-pan-y ${
+        className={`relative w-full h-[290px] sm:h-[370px] md:h-[430px] lg:h-[480px] xl:h-[510px] overflow-x-clip select-none touch-pan-y ${
           isGrabbing ? "cursor-grabbing" : "cursor-grab"
         }`}
         style={{
-          perspective: "1350px",
+          perspective: "1450px",
           perspectiveOrigin: "50% 48%",
         }}
       >
@@ -246,6 +305,20 @@ export default function CircularRing3D({
           className="relative w-full h-full"
           style={{ transformStyle: "preserve-3d" }}
         >
+          {/* Back Blur Veil — sits behind foreground cards so receding/queued cards diffuse cleanly */}
+          <div
+            ref={blurVeilRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[96%] max-w-[1120px] h-[220px] sm:h-[280px] lg:h-[350px] rounded-full bg-[#f1f0ed]/60 backdrop-blur-md"
+            style={{
+              zIndex: 95,
+              WebkitMaskImage:
+                "radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0,0,0,1) 36%, rgba(0,0,0,0.68) 68%, transparent 100%)",
+              maskImage:
+                "radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0,0,0,1) 36%, rgba(0,0,0,0.68) 68%, transparent 100%)",
+            }}
+          />
+
           {ringPhotos.map((photo, index) => (
             <button
               key={photo.id}
@@ -262,10 +335,10 @@ export default function CircularRing3D({
                   ? `${photo.caption} by ${photo.author}`
                   : `View frame by ${photo.author}`
               }
-              className="group absolute left-1/2 top-1/2 -ml-[78px] -mt-[50px] sm:-ml-[108px] sm:-mt-[68px] md:-ml-[124px] md:-mt-[78px] w-[156px] h-[100px] sm:w-[216px] sm:h-[136px] md:w-[248px] md:h-[156px] focus:outline-none"
+              className="group absolute left-1/2 top-1/2 -ml-[82px] -mt-[54px] sm:-ml-[114px] sm:-mt-[72px] md:-ml-[138px] md:-mt-[87px] lg:-ml-[160px] lg:-mt-[101px] xl:-ml-[178px] xl:-mt-[112px] w-[164px] h-[108px] sm:w-[228px] sm:h-[144px] md:w-[276px] md:h-[174px] lg:w-[320px] lg:h-[202px] xl:w-[356px] xl:h-[224px] focus:outline-none"
               style={{
                 transformStyle: "preserve-3d",
-                willChange: "transform, opacity",
+                willChange: "transform, opacity, filter",
                 cursor: "inherit",
               }}
             >
@@ -275,7 +348,7 @@ export default function CircularRing3D({
                   src={photo.url}
                   alt={photo.caption || `Captured by ${photo.author}`}
                   draggable={false}
-                  loading={index < 4 ? "eager" : "lazy"}
+                  loading={index < 6 ? "eager" : "lazy"}
                   className="w-full h-full object-cover pointer-events-none select-none"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 py-2 bg-gradient-to-t from-[#111113]/55 via-[#111113]/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between">
@@ -294,27 +367,26 @@ export default function CircularRing3D({
         initial={prefersReduced ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="mt-2 flex items-center justify-center gap-6"
+        className="mt-2 flex items-center justify-center gap-4"
       >
-        <button
-          type="button"
-          onClick={() => nudgeRing(1)}
+        <GlowingButton
+          onClick={() => nudgeRing(-1)}
           aria-label="Rotate ring left"
-          className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors px-2 py-1 cursor-pointer"
+          buttonClassName="px-3 py-1.5"
         >
           ←
-        </button>
+        </GlowingButton>
         <span className="mono-label text-[#6b6b6b]">
-          DRAG OR SCROLL THE RING
+          DRAG OR SCROLL · {String(activeIndex + 1).padStart(2, "0")}/
+          {String(Math.max(1, count)).padStart(2, "0")}
         </span>
-        <button
-          type="button"
-          onClick={() => nudgeRing(-1)}
+        <GlowingButton
+          onClick={() => nudgeRing(1)}
           aria-label="Rotate ring right"
-          className="mono-label text-[#6b6b6b] hover:text-[#111113] transition-colors px-2 py-1 cursor-pointer"
+          buttonClassName="px-3 py-1.5"
         >
           →
-        </button>
+        </GlowingButton>
       </motion.div>
     </div>
   );
