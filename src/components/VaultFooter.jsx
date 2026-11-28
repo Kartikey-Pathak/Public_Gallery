@@ -32,7 +32,8 @@ function GiantWordmark() {
     <div
       className="relative w-full pt-10 pb-2 overflow-hidden select-none"
       style={{
-        background: "linear-gradient(to bottom, var(--bg) 0%, var(--fade-cool) 100%)",
+        background:
+          "linear-gradient(to bottom, var(--bg) 0%, var(--fade-cool) 100%)",
       }}
     >
       <p className="mono-label text-[#6b6b6b] text-center mb-4 sm:mb-6">
@@ -78,7 +79,7 @@ export default function VaultFooter({
               onClick={scrollToRing}
               buttonClassName="px-3.5 py-1.5"
             >
-              ↑ Back to the ring
+              ↑ Back to gallery
             </GlowingButton>
           </div>
         </div>
@@ -93,7 +94,7 @@ export default function VaultFooter({
                   onClick={scrollToRing}
                   buttonClassName="px-3.5 py-1.5"
                 >
-                  3D Circular Ring
+                  Gallery Field
                 </GlowingButton>
               </li>
               <li>

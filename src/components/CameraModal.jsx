@@ -264,9 +264,8 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
                       playsInline
                       muted
                       autoPlay
-                      className={`w-full h-full object-cover transition-opacity duration-300 ${
-                        cameraReady ? "opacity-100" : "opacity-0"
-                      } ${facingMode === "user" ? "-scale-x-100" : ""}`}
+                      className={`w-full h-full object-cover transition-opacity duration-300 ${cameraReady ? "opacity-100" : "opacity-0"
+                        } ${facingMode === "user" ? "-scale-x-100" : ""}`}
                     />
                     {/* Minimal viewfinder corner ticks */}
                     {cameraReady ? (
@@ -374,9 +373,8 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
 
                   {/* Shutter trigger */}
                   <div
-                    className={`relative rounded-full border border-[#dcdbd7] p-[2px] ${
-                      !cameraReady ? "opacity-40" : ""
-                    }`}
+                    className={`relative rounded-full border border-[#dcdbd7] p-[2px] ${!cameraReady ? "opacity-40" : ""
+                      }`}
                   >
                     <GlowingEffect
                       spread={40}

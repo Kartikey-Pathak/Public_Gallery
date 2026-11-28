@@ -293,9 +293,8 @@ export default function CircularRing3D({
         }}
         role="region"
         aria-label="3D circular photo gallery. Drag left or right to rotate."
-        className={`relative w-full h-[290px] sm:h-[370px] md:h-[430px] lg:h-[480px] xl:h-[510px] overflow-x-clip select-none touch-pan-y ${
-          isGrabbing ? "cursor-grabbing" : "cursor-grab"
-        }`}
+        className={`relative w-full h-[290px] sm:h-[370px] md:h-[430px] lg:h-[480px] xl:h-[510px] overflow-x-clip select-none touch-pan-y ${isGrabbing ? "cursor-grabbing" : "cursor-grab"
+          }`}
         style={{
           perspective: "1450px",
           perspectiveOrigin: "50% 48%",
