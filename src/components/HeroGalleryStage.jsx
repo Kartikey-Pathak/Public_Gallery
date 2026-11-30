@@ -577,7 +577,7 @@ export default function HeroGalleryStage({
 
         const absD = Math.abs(d);
         const isHovered = hoveredIndexRef.current === i;
-        const slotStepPx = Math.max(198, width * 0.53);
+        const slotStepPx = Math.max(248, width * 0.65);
 
         tx = d * slotStepPx;
         ty = 36 + d * d * 18;
@@ -704,7 +704,7 @@ export default function HeroGalleryStage({
                     : `View frame by ${photo.author}`
                 }
                 className={`group pointer-events-auto absolute left-1/2 top-1/2 focus:outline-none ${isMobile && (isInfinity || isStacking)
-                  ? "-ml-[86px] -mt-[55px] w-[172px] h-[110px]"
+                  ? "-ml-[112px] -mt-[72px] w-[224px] h-[144px]"
                   : isPortrait
                     ? "-ml-[54px] -mt-[70px] sm:-ml-[72px] sm:-mt-[92px] w-[108px] h-[140px] sm:w-[144px] sm:h-[184px]"
                     : "-ml-[68px] -mt-[46px] sm:-ml-[90px] sm:-mt-[60px] w-[136px] h-[92px] sm:w-[180px] sm:h-[120px]"
@@ -720,7 +720,7 @@ export default function HeroGalleryStage({
                       src={photo.url}
                       alt={photo.caption || `Captured by ${photo.author}`}
                       fill
-                      sizes="(max-width: 640px) 172px, 220px"
+                      sizes="(max-width: 640px) 232px, 220px"
                       loading="eager"
                       fetchPriority={index < BATCH_SIZE ? "high" : "auto"}
                       decoding="async"
