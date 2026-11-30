@@ -5,6 +5,7 @@ import { STARTER_FRAMES } from "@/lib/starterFrames";
 import { GlowingButton } from "@/components/ui/glowing-effect";
 import HeroGalleryStage from "./HeroGalleryStage";
 import ScrollStatement from "./ScrollStatement";
+import GallerySpotlightSection from "./GallerySpotlightSection";
 import GalleryArchive from "./GalleryArchive";
 import CameraModal from "./CameraModal";
 import PhotoLightbox from "./PhotoLightbox";
@@ -101,13 +102,16 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
           onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
         />
 
-        {/* Scroll-revealed Editorial Statement */}
+        {/* Scroll-revealed Cursive Description */}
         <div id="statement">
-          <ScrollStatement
-            photos={displayPhotos}
-            onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
-          />
+          <ScrollStatement />
         </div>
+
+        {/* Gallery Wall Spotlight — Converging Text & Extending Zoom Shots */}
+        <GallerySpotlightSection
+          photos={displayPhotos}
+          onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
+        />
 
         {/* Public Archive Grid */}
         <GalleryArchive

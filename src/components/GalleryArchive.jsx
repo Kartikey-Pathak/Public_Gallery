@@ -1,33 +1,130 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { LayoutGrid } from "@/components/ui/layout-grid";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "motion/react";
 import { GlowingButton } from "@/components/ui/glowing-effect";
 
-function formatShortDate(iso) {
+function formatTimestamp(iso) {
   if (!iso) return "";
   try {
     return new Intl.DateTimeFormat("en-US", {
-      month: "short",
+      month: "long",
       day: "numeric",
       year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
     }).format(new Date(iso));
   } catch {
     return "";
   }
 }
 
-function getBentoSpan(index, total) {
-  if (total === 1) return "md:col-span-3";
-  if (total === 3 && index < 3) return "md:col-span-1";
+function ArchiveScrollRow({ photo, index, total, onSelectPhoto }) {
+  const rowRef = useRef(null);
+  const prefersReduced = useReducedMotion();
+  const [isDesktop, setIsDesktop] = useState(false);
 
-  const pos = index % 4;
-  const isLast = index === total - 1;
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
-  if (isLast && pos === 0) return "md:col-span-3";
-  if (isLast && pos === 2) return "md:col-span-2";
+  const { scrollYProgress } = useScroll({
+    target: rowRef,
+    offset: ["start 0.78", "end 0.3"],
+  });
 
-  return pos === 0 || pos === 3 ? "md:col-span-2" : "col-span-1";
+  // Left image gently eases in and stays pinned while right text glides top -> bottom
+  const imageScale = useTransform(scrollYProgress, [0, 0.25, 1], [0.95, 1, 1]);
+  const imageOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.16, 0.88, 1],
+    [0.3, 1, 1, 0.4]
+  );
+
+  // Right cursive text moves smoothly from top of the image down to the bottom on desktop
+  const textY = useTransform(scrollYProgress, [0.1, 0.85], ["0vh", "26vh"]);
+  const textOpacity = useTransform(
+    scrollYProgress,
+    [0.05, 0.2, 0.82, 0.96],
+    [0.15, 1, 1, 0.2]
+  );
+
+  const author = photo.author || "Anonymous";
+  const description = photo.caption?.trim() || "Not to say anything";
+  const timestamp = photo.isStarter
+    ? "Curated Archive"
+    : formatTimestamp(photo.createdAt);
+
+  return (
+    <article
+      ref={rowRef}
+      className="relative grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 py-16 md:py-24 border-t border-dashed border-[#c9c7c1] md:min-h-[150vh]"
+    >
+      {/* Left: Fixed / Sticky Image */}
+      <div className="md:col-span-7 md:sticky md:top-[14vh] md:self-start">
+        <motion.button
+          type="button"
+          onClick={() => onSelectPhoto?.(photo)}
+          style={
+            prefersReduced
+              ? undefined
+              : { scale: imageScale, opacity: imageOpacity }
+          }
+          aria-label={`Inspect ${description} by ${author}`}
+          className="group relative block w-full h-[46vh] sm:h-[58vh] md:h-[72vh] rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-[0_14px_40px_rgba(0,0,0,0.1)] focus:outline-none cursor-pointer will-change-[transform,opacity]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo.url}
+            alt={photo.caption || `Captured by ${author}`}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+          />
+        </motion.button>
+      </div>
+
+      {/* Right: Cursive Name, Description & Timestamp scrolling top -> bottom */}
+      <div className="md:col-span-5 relative flex flex-col justify-start">
+        <motion.div
+          style={
+            prefersReduced
+              ? undefined
+              : isDesktop
+                ? { y: textY, opacity: textOpacity }
+                : { opacity: textOpacity }
+          }
+          className="md:sticky md:top-[16vh] space-y-5 sm:space-y-6 font-serif-italic text-[#111113] will-change-[transform,opacity]"
+        >
+          <p className="text-[16px] sm:text-[18px] leading-[1.3] text-[#6b6b6b]">
+            Frame {String(index + 1).padStart(2, "0")} /{" "}
+            {String(total).padStart(2, "0")}
+          </p>
+
+          <h3 className="text-[32px] sm:text-[42px] md:text-[46px] leading-[1.22] text-[#111113]">
+            {author}
+          </h3>
+
+          <p className="text-[22px] sm:text-[26px] md:text-[28px] leading-[1.42] text-[#111113]/80 max-w-[440px]">
+            {description}
+          </p>
+
+          <p className="text-[17px] sm:text-[19px] leading-[1.35] text-[#6b6b6b] pt-1">
+            {timestamp}
+          </p>
+        </motion.div>
+      </div>
+    </article>
+  );
 }
 
 export default function GalleryArchive({
@@ -44,78 +141,14 @@ export default function GalleryArchive({
     [filter, photos]
   );
 
-  const cards = useMemo(
-    () =>
-      visiblePhotos.map((photo, idx) => ({
-        id: photo.id,
-        thumbnail: photo.url,
-        alt: photo.caption || `Captured by ${photo.author || "Anonymous"}`,
-        className: getBentoSpan(idx, visiblePhotos.length),
-        preview: (
-          <div className="space-y-1.5">
-            {photo.caption ? (
-              <p className="text-[16px] sm:text-[18px] leading-snug font-medium text-[#f1f0ed] line-clamp-1">
-                {photo.caption}
-              </p>
-            ) : null}
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="mono-label text-[#f1f0ed]/90 truncate">
-                {photo.author || "Anonymous"}
-              </span>
-              <span className="mono-label text-[#f1f0ed]/70 shrink-0">
-                {photo.isStarter ? "CURATED" : formatShortDate(photo.createdAt)}
-              </span>
-            </div>
-          </div>
-        ),
-        content: (closeExpanded) => (
-          <div className="space-y-2.5 text-[#f1f0ed]">
-            <div className="flex items-center gap-3">
-              <span className="mono-label text-[#f1f0ed]/75">
-                {photo.isStarter ? "CURATED ARCHIVE" : "VISITOR CAPTURE"}
-              </span>
-              <span className="mono-label text-[#f1f0ed]/60">
-                {formatShortDate(photo.createdAt)}
-              </span>
-            </div>
-
-            <p className="text-[22px] sm:text-[30px] leading-[1.15] tracking-[-0.02em] font-medium">
-              {photo.author || "Anonymous"}
-            </p>
-
-            {photo.caption ? (
-              <p className="text-[14px] sm:text-[15px] text-[#f1f0ed]/80 max-w-lg leading-relaxed">
-                {photo.caption}
-              </p>
-            ) : null}
-
-            <div className="pt-1">
-              <GlowingButton
-                surface="glass"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeExpanded?.();
-                  onSelectPhoto?.(photo);
-                }}
-                buttonClassName="px-3.5 py-1.5"
-              >
-                INSPECT FULL FRAME →
-              </GlowingButton>
-            </div>
-          </div>
-        ),
-      })),
-    [visiblePhotos, onSelectPhoto]
-  );
-
   return (
     <section
       id="archive"
       aria-label="Public gallery archive"
-      className="max-w-[1280px] mx-auto px-6 sm:px-16 lg:px-20 pb-28 sm:pb-36"
+      className="relative bg-[#f1f0ed] max-w-[1280px] mx-auto px-6 sm:px-14 lg:px-20 pt-16 sm:pt-24 pb-24 sm:pb-32"
     >
       {/* Archive Header */}
-      <div className="border-t border-[#dcdbd7] pt-10 pb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="pb-10 sm:pb-14 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <span className="mono-label text-[#111113]">PUBLIC ARCHIVE</span>
           <span className="mono-label text-[#6b6b6b]">
@@ -149,8 +182,18 @@ export default function GalleryArchive({
         </div>
       </div>
 
-      {/* Interactive Bento Layout Grid */}
-      <LayoutGrid cards={cards} />
+      {/* Scroll-Driven Left Image / Right Cursive Text Rows */}
+      <div>
+        {visiblePhotos.map((photo, index) => (
+          <ArchiveScrollRow
+            key={photo.id}
+            photo={photo}
+            index={index}
+            total={visiblePhotos.length}
+            onSelectPhoto={onSelectPhoto}
+          />
+        ))}
+      </div>
     </section>
   );
 }

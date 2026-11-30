@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { motion, useAnimationFrame, useReducedMotion } from "motion/react";
 import { NoiseBackground } from "@/components/ui/noise-background";
 import { useLenis } from "./LenisProvider";
@@ -31,6 +32,8 @@ function createFieldSlots(total) {
   return slots;
 }
 
+const BATCH_SIZE = 5;
+
 export default function HeroGalleryStage({
   photos = [],
   onSelectPhoto,
@@ -49,6 +52,13 @@ export default function HeroGalleryStage({
   const hoveredIndexRef = useRef(null);
   const introStartRef = useRef(0);
   const unscrambleStartRef = useRef(0);
+  const hasUnscrambledRef = useRef(false);
+
+  // Progressive 5-at-a-time image loading queue
+  const [unlockedCount, setUnlockedCount] = useState(BATCH_SIZE);
+  const unlockedCountRef = useRef(BATCH_SIZE);
+  const settledSetRef = useRef(new Set());
+  const cardLoadedRef = useRef([]);
 
   const [stageSize, setStageSize] = useState({ width: 1280, height: 760 });
   const stageSizeRef = useRef({ width: 1280, height: 760 });
@@ -88,21 +98,77 @@ export default function HeroGalleryStage({
     modeRef.current = mode;
   }, [mode]);
 
-  // Initial load choreography: gather as a crisp stacked deck, then smoothly unscramble into 3D field
+  useEffect(() => {
+    unlockedCountRef.current = unlockedCount;
+  }, [unlockedCount]);
+
+  // Safety timer so each batch of 5 advances even if an image is slow
+  useEffect(() => {
+    if (unlockedCount >= stageCards.length) return;
+    const timer = setTimeout(() => {
+      setUnlockedCount((prev) =>
+        Math.min(stageCards.length, prev + BATCH_SIZE)
+      );
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [unlockedCount, stageCards.length]);
+
+  // Initial load choreography: wait briefly for first batch of 5 to decode, then unscramble
   useEffect(() => {
     introStartRef.current = performance.now();
     if (prefersReduced) {
+      hasUnscrambledRef.current = true;
       setMode("field");
       return;
     }
 
-    const timer = setTimeout(() => {
+    const triggerUnscramble = () => {
+      if (hasUnscrambledRef.current) return;
+      hasUnscrambledRef.current = true;
       unscrambleStartRef.current = performance.now();
       setMode((curr) => (curr === "intro-stack" ? "field" : curr));
-    }, 760);
+    };
 
-    return () => clearTimeout(timer);
+    const maxTimer = setTimeout(triggerUnscramble, 950);
+    return () => clearTimeout(maxTimer);
   }, [prefersReduced]);
+
+  const handleCardImageSettled = (index, didLoad = true) => {
+    if (didLoad) {
+      cardLoadedRef.current[index] = true;
+    }
+    settledSetRef.current.add(index);
+
+    const settledCount = settledSetRef.current.size;
+
+    // Advance to the next batch of 5 once the current batch settles
+    if (
+      settledCount >= Math.min(unlockedCountRef.current, stageCards.length) &&
+      unlockedCountRef.current < stageCards.length
+    ) {
+      setUnlockedCount((prev) =>
+        Math.min(stageCards.length, prev + BATCH_SIZE)
+      );
+    }
+
+    // Start intro unscramble once the initial 5 cards are ready
+    const minReady = Math.min(BATCH_SIZE, stageCards.length);
+    if (
+      !hasUnscrambledRef.current &&
+      settledCount >= minReady &&
+      modeRef.current === "intro-stack"
+    ) {
+      const elapsed = performance.now() - introStartRef.current;
+      const waitMore = Math.max(200, 560 - elapsed);
+      setTimeout(() => {
+        if (!hasUnscrambledRef.current && modeRef.current === "intro-stack") {
+          hasUnscrambledRef.current = true;
+          unscrambleStartRef.current = performance.now();
+          setMode("field");
+        }
+      }, waitMore);
+    }
+  };
 
   useEffect(() => {
     hoveredIndexRef.current = hoveredIndex;
@@ -368,14 +434,24 @@ export default function HeroGalleryStage({
 
     const spreadX = width * (isMobile ? 0.44 : 0.46);
     const spreadY = height * (isMobile ? 0.39 : 0.41);
+    const activeCount = isMobile ? Math.min(count, 10) : count;
 
     for (let i = 0; i < count; i++) {
       const el = cardRefs.current[i];
       const slot = slots[i];
       if (!el || !slot) continue;
 
+      if (i >= activeCount) {
+        if (el.style.display !== "none") {
+          el.style.display = "none";
+        }
+        continue;
+      } else if (el.style.display === "none") {
+        el.style.display = "";
+      }
+
       if (!cardStateRef.current[i]) {
-        const stackOffset = i - count / 2;
+        const stackOffset = i - activeCount / 2;
         cardStateRef.current[i] = {
           x: stackOffset * 1.3,
           y: stackOffset * -1.0,
@@ -385,6 +461,7 @@ export default function HeroGalleryStage({
           rot: stackOffset * 0.95,
           rotY: 0,
           hoverScale: 1,
+          lastBlur: -1,
         };
       }
       const st = cardStateRef.current[i];
@@ -400,7 +477,7 @@ export default function HeroGalleryStage({
       let lerpSpeed = 0.14;
 
       if (currentMode === "intro-stack") {
-        const stackOffset = i - count / 2;
+        const stackOffset = i - activeCount / 2;
         const introElapsed = performance.now() - introStartRef.current;
         const cardReady = introElapsed >= i * 16;
 
@@ -421,7 +498,7 @@ export default function HeroGalleryStage({
         const peelDelay = i * 16;
 
         if (isUnscrambling && unscrambleElapsed < peelDelay) {
-          const stackOffset = i - count / 2;
+          const stackOffset = i - activeCount / 2;
           tx = stackOffset * 1.3;
           ty = stackOffset * -1.0;
           tScale = isMobile ? 0.9 : 0.98;
@@ -447,14 +524,15 @@ export default function HeroGalleryStage({
           tRot = slot.tilt * (0.6 + z * 0.4);
           zIndex = Math.round(z * 100) + 10;
 
-          // Depth-of-field blur curve:
-          // far (z < 0.26) -> soft blur; mid (0.32..0.76) -> sharp; near (z > 0.78) -> bokeh blur
-          if (z < 0.28) {
-            tBlur = ((0.28 - z) / 0.28) * 5.5;
-          } else if (z > 0.76) {
-            tBlur = ((z - 0.76) / 0.24) * 14;
-          } else {
-            tBlur = 0;
+          // Depth-of-field blur curve (skipped on mobile GPUs to keep 60fps smooth)
+          if (!isMobile) {
+            if (z < 0.28) {
+              tBlur = ((0.28 - z) / 0.28) * 5.5;
+            } else if (z > 0.76) {
+              tBlur = ((z - 0.76) / 0.24) * 14;
+            } else {
+              tBlur = 0;
+            }
           }
 
           // Smooth fade in at far horizon & fade out as card passes the lens
@@ -482,7 +560,7 @@ export default function HeroGalleryStage({
         }
       } else if (currentMode === "stacking") {
         // Gather into a tight layered stack at the center before flowing into ∞
-        const stackOffset = i - count / 2;
+        const stackOffset = i - activeCount / 2;
         tx = stackOffset * 1.4;
         ty = stackOffset * -1.1 + (isMobile ? 8 : 16);
         tScale = isMobile ? 0.95 : 1.02;
@@ -494,8 +572,8 @@ export default function HeroGalleryStage({
       } else if (isMobile) {
         // Mobile: 3-card spaced curved carousel flowing left-to-right with curved 3D edge tilt
         const pos = -infinityPhaseRef.current * 1.45;
-        let d = (((i - pos) % count) + count) % count;
-        if (d > count / 2) d -= count;
+        let d = (((i - pos) % activeCount) + activeCount) % activeCount;
+        if (d > activeCount / 2) d -= activeCount;
 
         const absD = Math.abs(d);
         const isHovered = hoveredIndexRef.current === i;
@@ -506,7 +584,7 @@ export default function HeroGalleryStage({
         tRotY = -d * 22;
         tRot = d * 2.5;
         tScale = Math.max(0.56, 1.04 - absD * 0.25);
-        tBlur = !isHovered && absD > 0.75 ? Math.min(4, (absD - 0.75) * 2.2) : 0;
+        tBlur = 0;
         tOpacity =
           absD > 1.85 ? 0 : absD > 1.35 ? Math.max(0, 1 - (absD - 1.35) / 0.5) : 1;
         zIndex = isHovered ? 240 : Math.round((2 - Math.min(2, absD)) * 80) + 40;
@@ -554,24 +632,31 @@ export default function HeroGalleryStage({
         : 1;
 
       const factor = 1 - Math.pow(1 - lerpSpeed, dt);
+      const isCardLoaded = Boolean(cardLoadedRef.current[i]);
+      const targetVisibleOpacity = isCardLoaded ? tOpacity : 0;
+
       st.x += (tx - st.x) * factor;
       st.y += (ty - st.y) * factor;
       st.scale += (tScale - st.scale) * factor;
       st.blur += (tBlur - st.blur) * factor;
-      st.opacity += (tOpacity - st.opacity) * factor;
+      st.opacity += (targetVisibleOpacity - st.opacity) * factor;
       st.rot += (tRot - st.rot) * factor;
       st.rotY += (tRotY - st.rotY) * factor;
       st.hoverScale += (targetHoverScale - st.hoverScale) * (1 - Math.pow(0.78, dt));
 
       const finalScale = st.scale * st.hoverScale;
-      const effectiveBlur = isHovered ? 0 : st.blur;
+      const effectiveBlur = isMobile ? 0 : isHovered ? 0 : st.blur;
+      const roundedBlur =
+        effectiveBlur > 0.3 ? Math.round(effectiveBlur * 2) / 2 : 0;
 
       el.style.transform = `perspective(950px) translate3d(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px, 0px) rotateY(${st.rotY.toFixed(2)}deg) rotate(${st.rot.toFixed(2)}deg) scale(${finalScale.toFixed(3)})`;
       el.style.opacity = st.opacity.toFixed(3);
-      el.style.filter =
-        effectiveBlur > 0.25 ? `blur(${effectiveBlur.toFixed(1)}px)` : "none";
+      if (roundedBlur !== st.lastBlur) {
+        st.lastBlur = roundedBlur;
+        el.style.filter = roundedBlur > 0 ? `blur(${roundedBlur}px)` : "none";
+      }
       el.style.zIndex = String(isHovered ? 240 : zIndex);
-      el.style.pointerEvents = st.opacity > 0.2 ? "auto" : "none";
+      el.style.pointerEvents = isCardLoaded && st.opacity > 0.2 ? "auto" : "none";
     }
   });
 
@@ -629,15 +714,22 @@ export default function HeroGalleryStage({
                   cursor: "inherit",
                 }}
               >
-                <div className="relative w-full h-full rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-[0_14px_34px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.url}
-                    alt={photo.caption || `Captured by ${photo.author}`}
-                    draggable={false}
-                    loading={index < 8 ? "eager" : "lazy"}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                  />
+                <div className="relative w-full h-full rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-md sm:shadow-[0_14px_34px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]">
+                  {index < unlockedCount ? (
+                    <Image
+                      src={photo.url}
+                      alt={photo.caption || `Captured by ${photo.author}`}
+                      fill
+                      sizes="(max-width: 640px) 172px, 220px"
+                      loading="eager"
+                      fetchPriority={index < BATCH_SIZE ? "high" : "auto"}
+                      decoding="async"
+                      draggable={false}
+                      onLoad={() => handleCardImageSettled(index, true)}
+                      onError={() => handleCardImageSettled(index, false)}
+                      className="object-cover pointer-events-none select-none"
+                    />
+                  ) : null}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 py-2 bg-gradient-to-t from-[#111113]/65 via-[#111113]/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between">
                     <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#f1f0ed] truncate max-w-[85%]">
                       {photo.author || "Anonymous"}

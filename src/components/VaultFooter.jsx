@@ -63,7 +63,7 @@ export default function VaultFooter({
   };
 
   return (
-    <footer className="border-t border-[#dcdbd7] pt-16 sm:pt-24">
+    <footer className="border-t border-dashed border-[#c9c7c1] pt-16 sm:pt-24">
       <div className="max-w-[1280px] mx-auto px-6 sm:px-16 lg:px-20 pb-16 sm:pb-24">
         {/* Top row */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-14 sm:pb-20">

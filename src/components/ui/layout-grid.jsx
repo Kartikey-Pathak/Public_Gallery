@@ -143,6 +143,7 @@ function ImageComponent({ card, isSelected }) {
       src={card.thumbnail}
       alt={card.alt || "Captured archive frame"}
       loading="lazy"
+      decoding="async"
       className={cn(
         "object-cover object-center absolute inset-0 h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
         !isSelected && "group-hover:scale-[1.03]"
