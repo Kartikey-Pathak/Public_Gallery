@@ -227,7 +227,7 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
             exit={{ opacity: 0, y: 12, scale: 0.985 }}
             transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[660px] bg-[#f1f0ed] border border-[#dcdbd7] rounded-[6px] shadow-[0_24px_70px_rgba(0,0,0,0.18)] overflow-hidden"
+            className="w-full max-w-[660px] bg-[#f3f6f4] border border-[#dcdbd7] rounded-[6px] shadow-[0_24px_70px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#dcdbd7]">
@@ -390,7 +390,7 @@ export default function CameraModal({ isOpen, onClose, onSaved }) {
                       disabled={!cameraReady}
                       whileTap={{ scale: 0.92 }}
                       aria-label="Take photo"
-                      className="relative z-10 w-14 h-14 rounded-full border border-[#111113] bg-[#f1f0ed] p-1 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                      className="relative z-10 w-14 h-14 rounded-full border border-[#111113] bg-[#f3f6f4] p-1 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                     >
                       <span className="w-full h-full rounded-full bg-[#111113] transition-transform" />
                     </motion.button>

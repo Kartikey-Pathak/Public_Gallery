@@ -176,7 +176,7 @@ GlowingEffect.displayName = "GlowingEffect";
 const SURFACE_STYLES = {
   light: {
     wrapper: "border-[#dcdbd7]",
-    button: "bg-[#f1f0ed]/95 text-[#111113] backdrop-blur-xs",
+    button: "bg-[#f3f6f4]/95 text-[#111113] backdrop-blur-xs",
   },
   ink: {
     wrapper: "border-[#111113]/30",

@@ -34,6 +34,7 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
   const [communityPhotos, setCommunityPhotos] = useState(initialPhotos);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [selectedPhotoId, setSelectedPhotoId] = useState(null);
+  const [selectedOriginRect, setSelectedOriginRect] = useState(null);
   const [ringFocusTrigger, setRingFocusTrigger] = useState(0);
 
   // Merge community captures first; keep starter frames until 8+ community frames exist
@@ -58,16 +59,37 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
     setRingFocusTrigger((n) => n + 1);
   }, []);
 
+  const handleSelectPhoto = useCallback((photo, rect) => {
+    if (!photo) return;
+    setSelectedPhotoId(photo.id);
+    setSelectedOriginRect(
+      rect
+        ? {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }
+        : null
+    );
+  }, []);
+
+  const handleCloseLightbox = useCallback(() => {
+    setSelectedPhotoId(null);
+  }, []);
+
   const handlePrevLightbox = useCallback(() => {
     if (displayPhotos.length < 2 || selectedIndex < 0) return;
     const prevIdx =
       (selectedIndex - 1 + displayPhotos.length) % displayPhotos.length;
+    setSelectedOriginRect(null);
     setSelectedPhotoId(displayPhotos[prevIdx].id);
   }, [displayPhotos, selectedIndex]);
 
   const handleNextLightbox = useCallback(() => {
     if (displayPhotos.length < 2 || selectedIndex < 0) return;
     const nextIdx = (selectedIndex + 1) % displayPhotos.length;
+    setSelectedOriginRect(null);
     setSelectedPhotoId(displayPhotos[nextIdx].id);
   }, [displayPhotos, selectedIndex]);
 
@@ -99,7 +121,8 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
         <HeroGalleryStage
           photos={displayPhotos}
           focusTrigger={ringFocusTrigger}
-          onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
+          isPaused={Boolean(selectedPhoto) || isCameraOpen}
+          onSelectPhoto={handleSelectPhoto}
         />
 
         {/* Scroll-revealed Cursive Description */}
@@ -110,14 +133,14 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
         {/* Gallery Wall Spotlight — Converging Text & Extending Zoom Shots */}
         <GallerySpotlightSection
           photos={displayPhotos}
-          onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
+          onSelectPhoto={handleSelectPhoto}
         />
 
         {/* Public Archive Grid */}
         <GalleryArchive
           photos={displayPhotos}
           communityCount={communityPhotos.length}
-          onSelectPhoto={(photo) => setSelectedPhotoId(photo.id)}
+          onSelectPhoto={handleSelectPhoto}
           onOpenCamera={() => setIsCameraOpen(true)}
         />
       </main>
@@ -138,7 +161,8 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
       {/* Clean Frame Lightbox */}
       <PhotoLightbox
         photo={selectedPhoto}
-        onClose={() => setSelectedPhotoId(null)}
+        originRect={selectedOriginRect}
+        onClose={handleCloseLightbox}
         onPrev={handlePrevLightbox}
         onNext={handleNextLightbox}
         hasMultiple={displayPhotos.length > 1}

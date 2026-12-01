@@ -69,7 +69,7 @@ export function LinkPreview({
               x: translateX,
               width,
             }}
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-40 block rounded-[10px] bg-[#f1f0ed] p-1.5 border border-[#dcdbd7] shadow-[0_20px_48px_rgba(0,0,0,0.18)]"
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-40 block rounded-[10px] bg-[#f3f6f4] p-1.5 border border-[#dcdbd7] shadow-[0_20px_48px_rgba(0,0,0,0.18)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

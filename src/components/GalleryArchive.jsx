@@ -73,7 +73,7 @@ function ArchiveScrollRow({ photo, index, total, onSelectPhoto }) {
       <div className="md:col-span-7 md:sticky md:top-[14vh] md:self-start">
         <motion.button
           type="button"
-          onClick={() => onSelectPhoto?.(photo)}
+          onClick={(e) => onSelectPhoto?.(photo, e.currentTarget.getBoundingClientRect())}
           style={
             prefersReduced
               ? undefined
@@ -145,7 +145,7 @@ export default function GalleryArchive({
     <section
       id="archive"
       aria-label="Public gallery archive"
-      className="relative bg-[#f1f0ed] max-w-[1280px] mx-auto px-6 sm:px-14 lg:px-20 pt-16 sm:pt-24 pb-24 sm:pb-32"
+      className="relative bg-[#f3f6f4] max-w-[1280px] mx-auto px-6 sm:px-14 lg:px-20 pt-16 sm:pt-24 pb-24 sm:pb-32"
     >
       {/* Archive Header */}
       <div className="pb-10 sm:pb-14 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

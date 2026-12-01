@@ -38,10 +38,13 @@ export default function HeroGalleryStage({
   photos = [],
   onSelectPhoto,
   focusTrigger = 0,
+  isPaused = false,
 }) {
   const heroRef = useRef(null);
   const stageRef = useRef(null);
   const cardRefs = useRef([]);
+  const isPausedRef = useRef(isPaused);
+  isPausedRef.current = isPaused;
   const lenis = useLenis();
   const prefersReduced = useReducedMotion();
 
@@ -79,14 +82,17 @@ export default function HeroGalleryStage({
   const dragDistanceRef = useRef(0);
   const [isGrabbing, setIsGrabbing] = useState(false);
 
-  // Populate 18 cards in the field / infinity loop cleanly from available photos
+  // Render unique photos only (up to 20) so no duplicate frames appear
   const stageCards = useMemo(() => {
-    if (!photos.length) return [];
-    const targetCount = Math.min(20, Math.max(16, photos.length));
-    return Array.from({ length: targetCount }, (_, idx) => ({
-      photo: photos[idx % photos.length],
-      key: `${photos[idx % photos.length].id}-slot-${idx}`,
-    }));
+    const seen = new Set();
+    const unique = [];
+    for (const photo of photos) {
+      if (!photo?.url || seen.has(photo.id)) continue;
+      seen.add(photo.id);
+      unique.push({ photo, key: photo.id });
+      if (unique.length >= 20) break;
+    }
+    return unique;
   }, [photos]);
 
   const slots = useMemo(
@@ -385,6 +391,7 @@ export default function HeroGalleryStage({
 
   // 60fps unified choreography loop: field -> stacking -> infinity / mobile curved flow
   useAnimationFrame((_, delta) => {
+    if (isPausedRef.current) return;
     const count = stageCards.length;
     if (count === 0) return;
 
@@ -426,12 +433,6 @@ export default function HeroGalleryStage({
     p.x += (p.tx - p.x) * 0.07 * dt;
     p.y += (p.ty - p.y) * 0.07 * dt;
 
-    // Infinity loop radii
-    const infRx = isMobile
-      ? Math.max(132, width * 0.37)
-      : Math.min(490, width * 0.37);
-    const infRy = isMobile ? 96 : Math.min(175, height * 0.25);
-
     const spreadX = width * (isMobile ? 0.44 : 0.46);
     const spreadY = height * (isMobile ? 0.39 : 0.41);
     const activeCount = isMobile ? Math.min(count, 10) : count;
@@ -455,6 +456,7 @@ export default function HeroGalleryStage({
         cardStateRef.current[i] = {
           x: stackOffset * 1.3,
           y: stackOffset * -1.0,
+          z: 0,
           scale: 0.78,
           blur: 0,
           opacity: 0,
@@ -468,6 +470,7 @@ export default function HeroGalleryStage({
 
       let tx = 0;
       let ty = 0;
+      let tz = 0;
       let tScale = 1;
       let tBlur = 0;
       let tOpacity = 1;
@@ -600,34 +603,56 @@ export default function HeroGalleryStage({
           st.opacity = 0;
         }
       } else {
-        // Desktop/Tablet: Continuous ∞ (figure-8) flowing loop
-        const t = infinityPhaseRef.current + (i / count) * Math.PI * 2;
-        const sinT = Math.sin(t);
-        const cosT = Math.cos(t);
+        // Desktop/Tablet: Smooth concave cylindrical ribbon bending toward screen edges
+        const pos = -infinityPhaseRef.current * 1.15;
+        let d = (((i - pos) % count) + count) % count;
+        if (d > count / 2) d -= count;
 
-        // Broadened Lissajous-Lemniscate ∞ path with clean crossing separation
-        tx = sinT * infRx + (prefersReduced ? 0 : p.x * 16);
-        ty =
-          Math.sin(t * 2) * infRy * 0.68 +
-          38 +
-          (prefersReduced ? 0 : p.y * 12);
-
-        // Front/back depth at the center crossing so strands weave cleanly in 3D
-        const depth = (cosT + 1) / 2; // 0 (back pass) -> 1 (front pass)
+        const absD = Math.abs(d);
+        const signD = d < 0 ? -1 : d > 0 ? 1 : 0;
         const isHovered = hoveredIndexRef.current === i;
+        const viewScale = Math.min(
+          1.16,
+          Math.max(0.62, Math.min(width / 1460, height / 880))
+        );
 
-        tScale = 0.72 + depth * 0.26;
-        tRot = Math.cos(t * 2) * 5;
-        tBlur = !isHovered && depth < 0.22 ? (0.22 - depth) * 7 : 0;
-        tOpacity = 0.68 + depth * 0.32;
-        zIndex = isHovered ? 240 : Math.round(depth * 100) + 40;
-        lerpSpeed = 0.12;
+        // Concave bend + optical magnification as outer frames enter the edge glass lenses
+        const lensEntrance = Math.max(0, Math.min(1, (absD - 1.35) / 0.85));
+        const lensMagnify = 1 + lensEntrance * 0.14;
+        const baseStep =
+          (368 + Math.min(3, absD) * Math.min(3, absD) * 5) * viewScale;
+        const pOffset = prefersReduced ? 0 : p.x * 16;
+
+        tx = d * baseStep + pOffset;
+        tz = -85 + 385 * Math.pow(Math.tanh(absD * 0.46), 2);
+        ty = Math.min(72, height * 0.088) + (prefersReduced ? 0 : p.y * 10);
+        tRotY = -signD * 58 * Math.tanh(absD * 0.48);
+        tRot = 0;
+        tScale = viewScale * lensMagnify;
+        tBlur = 0;
+        tOpacity =
+          absD > 2.75 ? 0 : absD > 2.25 ? Math.max(0, 1 - (absD - 2.25) / 0.5) : 1;
+        zIndex = isHovered ? 240 : Math.round(Math.min(3, absD) * 30) + 40;
+        lerpSpeed = 0.16;
+
+        // Snap invisibly off-screen when wrapping from one side back to the other
+        if (Math.abs(tx - st.x) > Math.max(width * 1.15, 1300)) {
+          st.x = tx;
+          st.y = ty;
+          st.z = tz;
+          st.rot = tRot;
+          st.rotY = tRotY;
+          st.scale = tScale;
+          st.opacity = 0;
+        }
       }
 
       const isHovered = hoveredIndexRef.current === i;
       const targetHoverScale = isHovered
         ? currentMode === "infinity"
-          ? 1.24
+          ? isMobile
+            ? 1.24
+            : 1.07
           : 1.12
         : 1;
 
@@ -637,6 +662,7 @@ export default function HeroGalleryStage({
 
       st.x += (tx - st.x) * factor;
       st.y += (ty - st.y) * factor;
+      st.z += (tz - st.z) * factor;
       st.scale += (tScale - st.scale) * factor;
       st.blur += (tBlur - st.blur) * factor;
       st.opacity += (targetVisibleOpacity - st.opacity) * factor;
@@ -649,7 +675,11 @@ export default function HeroGalleryStage({
       const roundedBlur =
         effectiveBlur > 0.3 ? Math.round(effectiveBlur * 2) / 2 : 0;
 
-      el.style.transform = `perspective(950px) translate3d(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px, 0px) rotateY(${st.rotY.toFixed(2)}deg) rotate(${st.rot.toFixed(2)}deg) scale(${finalScale.toFixed(3)})`;
+      const perspectivePx =
+        !isMobile && (currentMode === "infinity" || currentMode === "stacking")
+          ? 740
+          : 950;
+      el.style.transform = `perspective(${perspectivePx}px) translate3d(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px, ${st.z.toFixed(2)}px) rotateY(${st.rotY.toFixed(2)}deg) rotate(${st.rot.toFixed(2)}deg) scale(${finalScale.toFixed(3)})`;
       el.style.opacity = st.opacity.toFixed(3);
       if (roundedBlur !== st.lastBlur) {
         st.lastBlur = roundedBlur;
@@ -694,9 +724,9 @@ export default function HeroGalleryStage({
                 onMouseLeave={() =>
                   setHoveredIndex((prev) => (prev === index ? null : prev))
                 }
-                onClick={() => {
+                onClick={(e) => {
                   if (dragDistanceRef.current > 6) return;
-                  onSelectPhoto?.(photo);
+                  onSelectPhoto?.(photo, e.currentTarget.getBoundingClientRect());
                 }}
                 aria-label={
                   photo.caption
@@ -705,22 +735,27 @@ export default function HeroGalleryStage({
                 }
                 className={`group pointer-events-auto absolute left-1/2 top-1/2 focus:outline-none ${isMobile && (isInfinity || isStacking)
                   ? "-ml-[112px] -mt-[72px] w-[224px] h-[144px]"
-                  : isPortrait
-                    ? "-ml-[54px] -mt-[70px] sm:-ml-[72px] sm:-mt-[92px] w-[108px] h-[140px] sm:w-[144px] sm:h-[184px]"
-                    : "-ml-[68px] -mt-[46px] sm:-ml-[90px] sm:-mt-[60px] w-[136px] h-[92px] sm:w-[180px] sm:h-[120px]"
+                  : !isMobile && (isInfinity || isStacking)
+                    ? "-ml-[175px] -mt-[126px] w-[350px] h-[252px]"
+                    : isPortrait
+                      ? "-ml-[54px] -mt-[70px] sm:-ml-[72px] sm:-mt-[92px] w-[108px] h-[140px] sm:w-[144px] sm:h-[184px]"
+                      : "-ml-[68px] -mt-[46px] sm:-ml-[90px] sm:-mt-[60px] w-[136px] h-[92px] sm:w-[180px] sm:h-[120px]"
                   }`}
                 style={{
                   willChange: "transform, opacity, filter",
                   cursor: "inherit",
                 }}
               >
-                <div className="relative w-full h-full rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-md sm:shadow-[0_14px_34px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]">
+                <div
+                  className={`relative w-full h-full overflow-hidden bg-[#e5e3de] shadow-md sm:shadow-[0_14px_34px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)] ${!isMobile && (isInfinity || isStacking) ? "rounded-[16px]" : "rounded-[6px]"
+                    }`}
+                >
                   {index < unlockedCount ? (
                     <Image
                       src={photo.url}
                       alt={photo.caption || `Captured by ${photo.author}`}
                       fill
-                      sizes="(max-width: 640px) 232px, 220px"
+                      sizes="(max-width: 640px) 232px, 460px"
                       loading="eager"
                       fetchPriority={index < BATCH_SIZE ? "high" : "auto"}
                       decoding="async"
@@ -741,16 +776,42 @@ export default function HeroGalleryStage({
           })}
         </div>
 
+        {/* Seamless invisible optical glass refraction at screen edges (desktop/tablet concave view only) */}
+        {!isMobile &&
+          ["left", "right"].map((side) => {
+            const isLeft = side === "left";
+            const mask = `linear-gradient(to ${isLeft ? "right" : "left"}, rgba(0,0,0,1) 0%, rgba(0,0,0,0.75) 32%, transparent 100%)`;
+
+            return (
+              <div
+                key={side}
+                aria-hidden="true"
+                className={`pointer-events-none hidden sm:block absolute inset-y-0 ${isLeft ? "left-0" : "right-0"
+                  } z-[150] w-24 md:w-36 lg:w-48 transition-opacity duration-500 ease-out ${isInfinity ? "opacity-100" : "opacity-0"
+                  }`}
+                style={{
+                  backdropFilter: "blur(6px) saturate(185%) contrast(1.04)",
+                  WebkitBackdropFilter: "blur(6px) saturate(185%) contrast(1.04)",
+                  maskImage: mask,
+                  WebkitMaskImage: mask,
+                }}
+              />
+            );
+          })}
+
         {/* Center Editorial Title & Enter Action */}
         <motion.div
           animate={{
             opacity: isIntroStack ? 0 : isStacking ? 0.35 : 1,
             y: isInfinity
-              ? -Math.min(isMobile ? 185 : 210, stageSize.height * 0.25)
+              ? -Math.min(
+                isMobile ? 185 : 230,
+                stageSize.height * (isMobile ? 0.25 : 0.285)
+              )
               : isIntroStack
                 ? 14
                 : 0,
-            scale: isInfinity ? 0.84 : isIntroStack ? 0.96 : 1,
+            scale: isInfinity ? (isMobile ? 0.84 : 0.8) : isIntroStack ? 0.96 : 1,
           }}
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-[180] text-center px-6 py-8 max-w-[680px] mx-auto pointer-events-none"
@@ -761,7 +822,7 @@ export default function HeroGalleryStage({
             className="pointer-events-none absolute inset-0 -z-10 rounded-full blur-2xl"
             style={{
               background:
-                "radial-gradient(ellipse at center, rgba(241,240,237,0.92) 0%, rgba(241,240,237,0.6) 55%, transparent 100%)",
+                "radial-gradient(ellipse at center, rgba(243,246,244,0.92) 0%, rgba(243,246,244,0.6) 55%, transparent 100%)",
             }}
           />
 
@@ -812,7 +873,7 @@ export default function HeroGalleryStage({
             {isInfinity
               ? isMobile
                 ? "DRAG OR TAP TO INSPECT"
-                : "INFINITY FLOW · DRAG OR HOVER"
+                : "CONCAVE FLOW · DRAG OR HOVER"
               : "INFINITE SCROLL · PRESS ENTER TO FLOW"}
           </span>
         </div>

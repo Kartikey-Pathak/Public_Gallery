@@ -45,7 +45,7 @@ function ZoomShotCard({
   return (
     <motion.button
       type="button"
-      onClick={() => onSelectPhoto?.(photo)}
+      onClick={(e) => onSelectPhoto?.(photo, e.currentTarget.getBoundingClientRect())}
       style={{ opacity, scale, y, pointerEvents }}
       aria-label={
         photo.caption
@@ -142,7 +142,7 @@ export default function GallerySpotlightSection({
   const boxOpacity = useTransform(scrollYProgress, [0.37, 0.44], [0, 1]);
   const boxY = useTransform(scrollYProgress, [0.38, 0.5], [48, 54]);
 
-  // Stage 4 exit: New #f1f0ed div opens from center going left and right into Public Archive
+  // Stage 4 exit: New #f3f6f4 div opens from center going left and right into Public Archive
   const curtainScaleX = useTransform(scrollYProgress, [0.87, 0.98], [0, 1]);
   const curtainOpacity = useTransform(scrollYProgress, [0.87, 0.91], [0, 1]);
 
@@ -170,7 +170,7 @@ export default function GallerySpotlightSection({
               <button
                 key={photo.id}
                 type="button"
-                onClick={() => onSelectPhoto?.(photo)}
+                onClick={(e) => onSelectPhoto?.(photo, e.currentTarget.getBoundingClientRect())}
                 className="aspect-[16/10] rounded-[6px] overflow-hidden shadow-lg cursor-pointer"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -285,7 +285,7 @@ export default function GallerySpotlightSection({
             opacity: curtainOpacity,
             transformOrigin: "50% 50%",
           }}
-          className="pointer-events-none absolute inset-0 z-40 bg-[#f1f0ed] will-change-[transform,opacity]"
+          className="pointer-events-none absolute inset-0 z-40 bg-[#f3f6f4] will-change-[transform,opacity]"
         />
       </div>
     </section>
