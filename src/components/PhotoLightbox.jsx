@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { GlowingButton } from "@/components/ui/glowing-effect";
 import { useLenis } from "./LenisProvider";
@@ -112,12 +113,12 @@ export default function PhotoLightbox({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: prefersReduced ? 0.15 : 0.34, ease: easeCurve }}
+          transition={{ duration: prefersReduced ? 0.15 : 0.28, ease: easeCurve }}
           onClick={onClose}
           role="dialog"
           aria-modal="true"
           aria-label="Inspect captured frame"
-          className="fixed inset-0 z-50 bg-[#111113]/62 backdrop-blur-md backdrop-saturate-125 flex flex-col justify-between p-5 sm:p-10 cursor-pointer will-change-[opacity]"
+          className="fixed inset-0 z-50 bg-[#111113]/84 sm:bg-[#111113]/62 sm:backdrop-blur-md sm:backdrop-saturate-125 flex flex-col justify-between p-5 sm:p-10 cursor-pointer will-change-[opacity]"
         >
           {/* Top bar */}
           <motion.div
@@ -178,9 +179,9 @@ export default function PhotoLightbox({
                         ...geometry.from,
                         opacity: [1, 1, 0],
                         transition: {
-                          duration: 0.34,
+                          duration: 0.28,
                           ease: easeCurve,
-                          opacity: { duration: 0.34, times: [0, 0.84, 1] },
+                          opacity: { duration: 0.28, times: [0, 0.84, 1] },
                         },
                       }
                     : {
@@ -188,7 +189,7 @@ export default function PhotoLightbox({
                         scaleX: 0.96,
                         scaleY: 0.96,
                         y: -8,
-                        transition: { duration: 0.24, ease: easeCurve },
+                        transition: { duration: 0.22, ease: easeCurve },
                       }
               }
               transition={
@@ -197,20 +198,22 @@ export default function PhotoLightbox({
                   : geometry.from
                     ? {
                         type: "spring",
-                        stiffness: 310,
-                        damping: 32,
-                        mass: 0.78,
+                        stiffness: 350,
+                        damping: 34,
+                        mass: 0.72,
                       }
-                    : { duration: 0.28, ease: easeCurve }
+                    : { duration: 0.24, ease: easeCurve }
               }
               className="pointer-events-auto relative rounded-[8px] overflow-hidden bg-[#18181b] shadow-[0_24px_70px_rgba(0,0,0,0.35)] cursor-default will-change-transform"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={photo.url}
                 alt={photo.caption || `Captured by ${photo.author}`}
+                fill
+                sizes="(max-width: 640px) 92vw, 1040px"
+                loading="eager"
                 decoding="async"
-                className="w-full h-full object-cover"
+                className="object-cover"
               />
             </motion.div>
           </div>

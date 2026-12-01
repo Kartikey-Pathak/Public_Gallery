@@ -80,7 +80,6 @@ export default function HeroGalleryStage({
   const lastPointerXRef = useRef(0);
   const lastMoveTimeRef = useRef(0);
   const dragDistanceRef = useRef(0);
-  const [isGrabbing, setIsGrabbing] = useState(false);
 
   // Render unique photos only (up to 20) so no duplicate frames appear
   const stageCards = useMemo(() => {
@@ -181,6 +180,14 @@ export default function HeroGalleryStage({
   }, [hoveredIndex]);
 
   useEffect(() => {
+    if (isPaused) {
+      hoveredIndexRef.current = null;
+      setHoveredIndex(null);
+      isDraggingRef.current = false;
+    }
+  }, [isPaused]);
+
+  useEffect(() => {
     const updateSize = () => {
       if (stageRef.current) {
         const next = {
@@ -209,6 +216,9 @@ export default function HeroGalleryStage({
 
     let touchLastY = 0;
     let touchLastX = 0;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let lockedHorizontal = false;
 
     const onWheelNative = (e) => {
       if (modeRef.current === "field" || modeRef.current === "intro-stack") {
@@ -226,20 +236,24 @@ export default function HeroGalleryStage({
 
     const onTouchStartNative = (e) => {
       if (e.touches.length > 0) {
-        touchLastX = e.touches[0].clientX;
-        touchLastY = e.touches[0].clientY;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchLastX = touchStartX;
+        touchLastY = touchStartY;
+        lockedHorizontal = false;
       }
     };
 
     const onTouchMoveNative = (e) => {
+      if (e.touches.length === 0) return;
+      const cx = e.touches[0].clientX;
+      const cy = e.touches[0].clientY;
+
       if (modeRef.current === "field" || modeRef.current === "intro-stack") {
-        if (e.touches.length === 0) return;
         e.preventDefault();
         e.stopPropagation();
         if (prefersReduced) return;
 
-        const cx = e.touches[0].clientX;
-        const cy = e.touches[0].clientY;
         const dy = touchLastY - cy;
         const dx = cx - touchLastX;
         touchLastX = cx;
@@ -248,6 +262,16 @@ export default function HeroGalleryStage({
         const step = (dy + dx * 0.6) * 0.0014;
         zTravelRef.current += step;
         zVelocityRef.current = zVelocityRef.current * 0.5 + step * 0.5;
+      } else if (modeRef.current === "infinity") {
+        // Prevent browser scroll-cancel on dominant horizontal card swipes while allowing vertical scroll
+        const totalDx = Math.abs(cx - touchStartX);
+        const totalDy = Math.abs(cy - touchStartY);
+        if (!lockedHorizontal && totalDx > 6 && totalDx > totalDy * 1.1) {
+          lockedHorizontal = true;
+        }
+        if (lockedHorizontal) {
+          e.preventDefault();
+        }
       }
     };
 
@@ -327,7 +351,9 @@ export default function HeroGalleryStage({
     const onPointerUp = () => {
       if (!isDraggingRef.current) return;
       isDraggingRef.current = false;
-      setIsGrabbing(false);
+      if (stageRef.current) {
+        stageRef.current.style.cursor = "grab";
+      }
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -343,7 +369,9 @@ export default function HeroGalleryStage({
   const handlePointerDown = (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     isDraggingRef.current = true;
-    setIsGrabbing(true);
+    if (e.pointerType === "mouse" && stageRef.current) {
+      stageRef.current.style.cursor = "grabbing";
+    }
     lastPointerXRef.current = e.clientX;
     lastMoveTimeRef.current = performance.now();
     dragDistanceRef.current = 0;
@@ -591,7 +619,7 @@ export default function HeroGalleryStage({
         tOpacity =
           absD > 1.85 ? 0 : absD > 1.35 ? Math.max(0, 1 - (absD - 1.35) / 0.5) : 1;
         zIndex = isHovered ? 240 : Math.round((2 - Math.min(2, absD)) * 80) + 40;
-        lerpSpeed = 0.18;
+        lerpSpeed = isDraggingRef.current ? 0.42 : 0.16;
 
         // Snap invisibly off-screen when wrapping from right side back to left side
         if (Math.abs(tx - st.x) > width * 1.2) {
@@ -706,8 +734,8 @@ export default function HeroGalleryStage({
         ref={stageRef}
         onPointerDown={handlePointerDown}
         onWheel={handleWheel}
-        className={`sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col items-center justify-center select-none ${isInfinity || isStacking ? "touch-pan-y" : "touch-none"
-          } ${isGrabbing ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col items-center justify-center select-none cursor-grab ${isInfinity || isStacking ? "touch-pan-y" : "touch-none"
+          }`}
       >
         {/* Flying Photo Cards (Field -> Stack -> Infinity Loop) */}
         <div className="pointer-events-none absolute inset-0">
@@ -720,12 +748,17 @@ export default function HeroGalleryStage({
                 ref={(el) => {
                   cardRefs.current[index] = el;
                 }}
-                onMouseEnter={() => setHoveredIndex(index)}
-                onMouseLeave={() =>
-                  setHoveredIndex((prev) => (prev === index ? null : prev))
-                }
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHoveredIndex(index);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === "mouse") {
+                    setHoveredIndex((prev) => (prev === index ? null : prev));
+                  }
+                }}
                 onClick={(e) => {
                   if (dragDistanceRef.current > 6) return;
+                  setHoveredIndex(null);
                   onSelectPhoto?.(photo, e.currentTarget.getBoundingClientRect());
                 }}
                 aria-label={
@@ -742,7 +775,7 @@ export default function HeroGalleryStage({
                       : "-ml-[68px] -mt-[46px] sm:-ml-[90px] sm:-mt-[60px] w-[136px] h-[92px] sm:w-[180px] sm:h-[120px]"
                   }`}
                 style={{
-                  willChange: "transform, opacity, filter",
+                  willChange: isMobile ? "transform, opacity" : "transform, opacity, filter",
                   cursor: "inherit",
                 }}
               >
@@ -765,7 +798,7 @@ export default function HeroGalleryStage({
                       className="object-cover pointer-events-none select-none"
                     />
                   ) : null}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 py-2 bg-gradient-to-t from-[#111113]/65 via-[#111113]/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between">
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 py-2 bg-gradient-to-t from-[#111113]/65 via-[#111113]/20 to-transparent opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between">
                     <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#f1f0ed] truncate max-w-[85%]">
                       {photo.author || "Anonymous"}
                     </span>
@@ -819,10 +852,10 @@ export default function HeroGalleryStage({
           {/* Soft paper-colored halo keeps headline razor sharp over passing cards */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-full blur-2xl"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-full"
             style={{
               background:
-                "radial-gradient(ellipse at center, rgba(243,246,244,0.92) 0%, rgba(243,246,244,0.6) 55%, transparent 100%)",
+                "radial-gradient(ellipse at center, rgba(243,246,244,0.92) 0%, rgba(243,246,244,0.58) 55%, transparent 100%)",
             }}
           />
 
