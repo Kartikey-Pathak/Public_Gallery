@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   motion,
@@ -9,6 +9,18 @@ import {
   useTransform,
 } from "motion/react";
 import PixelatedImage from "./PixelatedImage";
+import ImageTrail from "./ImageTrail";
+
+function getTrailThumbUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  if (url.startsWith("/")) return url;
+  const marker = "/image/upload/";
+  const idx = url.indexOf(marker);
+  if (idx === -1 || !url.includes("res.cloudinary.com")) return url;
+  const prefix = url.slice(0, idx + marker.length);
+  const rest = url.slice(idx + marker.length);
+  return `${prefix}w_360,c_limit,f_auto,q_auto/${rest}`;
+}
 
 function ZoomShotCard({
   photo,
@@ -93,8 +105,43 @@ export default function GallerySpotlightSection({
 }) {
   const sectionRef = useRef(null);
   const prefersReduced = useReducedMotion();
+  const [trailReady, setTrailReady] = useState(false);
 
   const spotlightShots = useMemo(() => photos.slice(0, 4), [photos]);
+
+  // Load only the previous 10 unique images (optimized thumbnails) so hover trail stays lag-free
+  const trailItems = useMemo(() => {
+    const seen = new Set();
+    const urls = [];
+    for (const photo of photos) {
+      if (!photo?.url || seen.has(photo.id)) continue;
+      seen.add(photo.id);
+      urls.push(getTrailThumbUrl(photo.url));
+      if (urls.length >= 10) break;
+    }
+    return urls;
+  }, [photos]);
+
+  // Mount ImageTrail only once the user scrolls near this section
+  useEffect(() => {
+    if (prefersReduced || trailReady) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setTrailReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setTrailReady(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "350px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [prefersReduced, trailReady]);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -144,6 +191,9 @@ export default function GallerySpotlightSection({
   const boxScaleY = useTransform(scrollYProgress, [0.38, 0.5], [0.04, 1]);
   const boxOpacity = useTransform(scrollYProgress, [0.37, 0.44], [0, 1]);
   const boxY = useTransform(scrollYProgress, [0.38, 0.5], [48, 54]);
+  const boxPointerEvents = useTransform(boxOpacity, (v) =>
+    v > 0.15 ? "auto" : "none"
+  );
 
   // Stage 4 exit: New #f3f6f4 div opens from center going left and right into Public Archive
   const curtainScaleX = useTransform(scrollYProgress, [0.87, 0.98], [0, 1]);
@@ -218,6 +268,27 @@ export default function GallerySpotlightSection({
           className="pointer-events-none absolute inset-0 bg-[#111113]"
         />
 
+        {/* Interactive ImageTrail hover effect (previous 10 images only) */}
+        {trailReady && trailItems.length > 0 ? (
+          <div className="hidden sm:block absolute inset-0 z-[15]">
+            <ImageTrail
+              items={trailItems}
+              size={180}
+              aspectRatio={1.15}
+              radius={10}
+              threshold={75}
+              lifetime={0.45}
+              appearScale={0}
+              zoom={1.8}
+              flash={0.35}
+              exitScale={0.25}
+              drift={0.25}
+              rotation={6}
+              tilt={4}
+            />
+          </div>
+        ) : null}
+
         {/* Converging "Public" + "Gallery" Typography */}
         <motion.div
           style={{
@@ -225,7 +296,7 @@ export default function GallerySpotlightSection({
             scale: titleGroupScale,
             opacity: wordsOpacity,
           }}
-          className="relative z-20 flex items-center justify-center px-4 will-change-[transform,opacity]"
+          className="pointer-events-none relative z-20 flex items-center justify-center px-4 will-change-[transform,opacity]"
         >
           <motion.div
             style={{ gap: wordsGap }}
@@ -253,6 +324,7 @@ export default function GallerySpotlightSection({
             scaleX: boxScaleX,
             scaleY: boxScaleY,
             y: boxY,
+            pointerEvents: boxPointerEvents,
           }}
           className="absolute z-30 mt-12 w-[90vw] max-w-[820px] h-[52vh] sm:h-[58vh] max-h-[500px] rounded-[8px] overflow-hidden bg-[#111113] border border-[#f1f0ed]/25 shadow-[0_30px_90px_rgba(0,0,0,0.45)] will-change-[transform,opacity]"
         >

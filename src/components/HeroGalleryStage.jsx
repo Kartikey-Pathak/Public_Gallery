@@ -5,6 +5,8 @@ import Image from "next/image";
 import { motion, useAnimationFrame, useReducedMotion } from "motion/react";
 import { NoiseBackground } from "@/components/ui/noise-background";
 import { useLenis } from "./LenisProvider";
+import ParticleText from "./ParticleText";
+import WarpText from "./WarpText";
 
 // Deterministic pseudo-random helper so card scatter stays hydration-safe & balanced
 function seededValue(index, salt) {
@@ -50,6 +52,7 @@ export default function HeroGalleryStage({
 
   // "intro-stack" -> "field" -> "stacking" -> "infinity"
   const [mode, setMode] = useState("intro-stack");
+  const [titleRevealed, setTitleRevealed] = useState(false);
   const modeRef = useRef("intro-stack");
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const hoveredIndexRef = useRef(null);
@@ -101,6 +104,9 @@ export default function HeroGalleryStage({
 
   useEffect(() => {
     modeRef.current = mode;
+    if (mode !== "intro-stack") {
+      setTitleRevealed(true);
+    }
   }, [mode]);
 
   useEffect(() => {
@@ -847,7 +853,7 @@ export default function HeroGalleryStage({
             scale: isInfinity ? (isMobile ? 0.84 : 0.8) : isIntroStack ? 0.96 : 1,
           }}
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-[180] text-center px-6 py-8 max-w-[680px] mx-auto pointer-events-none"
+          className="relative z-[180] text-center px-6 py-8 max-w-[720px] mx-auto pointer-events-none"
         >
           {/* Soft paper-colored halo keeps headline razor sharp over passing cards */}
           <div
@@ -865,12 +871,84 @@ export default function HeroGalleryStage({
             transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-3"
           >
-            <h1 className="text-[46px] sm:text-[68px] md:text-[78px] leading-[1] tracking-[-0.03em] font-medium text-[#111113]">
-              Gallery
+            <h1 className="relative z-0 mx-auto w-[300px] sm:w-[440px] md:w-[540px] h-[148px] sm:h-[188px] md:h-[212px] -my-[46px] sm:-my-[56px] md:-my-[64px] text-[#111113]">
+              {titleRevealed ? (
+                <ParticleText
+                  text="Gallery"
+                  particleSize={isMobile ? 1.9 : 2.1}
+                  density={2}
+                  color="#111113"
+                  highlightColor="#ff5a36"
+                  highlightMode="motion"
+                  shape="circle"
+                  intro="gather"
+                  scatter={isMobile ? 90 : 140}
+                  gatherDuration={1450}
+                  stagger={380}
+                  clickBurst
+                  burstStrength={0.9}
+                  pointerRepel={36}
+                  repelRadius={105}
+                  idleDrift={0.55}
+                  trigger="mount"
+                  fontSize="clamp(2.875rem, 7.2vw, 4.9rem)"
+                  fontWeight={600}
+                  fontFamily="inherit"
+                  glow
+                  style={{ minHeight: 0 }}
+                  className={
+                    isIntroStack || isPaused
+                      ? "pointer-events-none"
+                      : "pointer-events-auto"
+                  }
+                />
+              ) : (
+                <span className="sr-only">Gallery</span>
+              )}
             </h1>
-            <p className="font-serif-italic text-[21px] sm:text-[26px] md:text-[30px] leading-[1.2] text-[#111113]/80">
-              A Public Gallery Space to share your stories.
-            </p>
+            <div className="relative z-10 mx-auto w-[90vw] max-w-[360px] sm:max-w-none sm:w-[580px] md:w-[640px] h-[108px] sm:h-[96px] md:h-[104px] -my-[24px] sm:-my-[26px] md:-my-[28px] text-[#111113]/85">
+              {titleRevealed ? (
+                <WarpText
+                  text={
+                    isMobile
+                      ? "A Public Gallery Space\nto share your stories."
+                      : "A Public Gallery Space to share your stories."
+                  }
+                  color="rgba(17, 17, 19, 0.84)"
+                  warpStrength={0.065}
+                  warpScale={1.7}
+                  speed={0.55}
+                  lens="bulge"
+                  pointerInfluence={0.36}
+                  pointerStrength={0.34}
+                  refraction={0.014}
+                  chromatic={0.22}
+                  idleDrift={0.2}
+                  ripple
+                  clickRipple
+                  intro
+                  fontSize={
+                    isMobile
+                      ? "clamp(1.28rem, 5vw, 1.5rem)"
+                      : "clamp(1.45rem, 2.35vw, 1.875rem)"
+                  }
+                  fontWeight={400}
+                  fontFamily="var(--font-instrument-serif), Georgia, serif"
+                  letterSpacing="-0.01em"
+                  lineHeight={1.15}
+                  style={{ minHeight: 0 }}
+                  className={`font-serif-italic ${
+                    isIntroStack || isPaused
+                      ? "pointer-events-none"
+                      : "pointer-events-auto"
+                  }`}
+                />
+              ) : (
+                <span className="sr-only">
+                  A Public Gallery Space to share your stories.
+                </span>
+              )}
+            </div>
           </motion.div>
 
           <motion.div
@@ -878,7 +956,7 @@ export default function HeroGalleryStage({
             animate={{ opacity: isIntroStack ? 0 : 1, y: isIntroStack ? 12 : 0 }}
             transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
             onPointerDown={(e) => e.stopPropagation()}
-            className={`mt-7 flex justify-center ${isIntroStack ? "pointer-events-none" : "pointer-events-auto"
+            className={`relative z-20 mt-7 flex justify-center ${isIntroStack ? "pointer-events-none" : "pointer-events-auto"
               }`}
           >
             <NoiseBackground
