@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { GlowingButton } from "@/components/ui/glowing-effect";
 import { useLenis } from "./LenisProvider";
+import PixelatedImage from "./PixelatedImage";
 
 function formatFrameDate(iso) {
   if (!iso) return "";
@@ -206,14 +206,18 @@ export default function PhotoLightbox({
               }
               className="pointer-events-auto relative rounded-[8px] overflow-hidden bg-[#18181b] shadow-[0_24px_70px_rgba(0,0,0,0.35)] cursor-default will-change-transform"
             >
-              <Image
+              <PixelatedImage
                 src={photo.url}
                 alt={photo.caption || `Captured by ${photo.author}`}
-                fill
                 sizes="(max-width: 640px) 92vw, 1040px"
                 loading="eager"
                 decoding="async"
-                className="object-cover"
+                theme="dark"
+                pixelSize={20}
+                showStatusBadge
+                statusLabel="RESOLVING FRAME"
+                className="w-full h-full"
+                imgClassName="object-cover"
               />
             </motion.div>
           </div>

@@ -8,6 +8,7 @@ import {
   useTransform,
 } from "motion/react";
 import { GlowingButton } from "@/components/ui/glowing-effect";
+import PixelatedImage from "./PixelatedImage";
 
 function formatTimestamp(iso) {
   if (!iso) return "";
@@ -82,13 +83,16 @@ function ArchiveScrollRow({ photo, index, total, onSelectPhoto }) {
           aria-label={`Inspect ${description} by ${author}`}
           className="group relative block w-full h-[46vh] sm:h-[58vh] md:h-[72vh] rounded-[6px] overflow-hidden bg-[#e5e3de] shadow-[0_14px_40px_rgba(0,0,0,0.1)] focus:outline-none cursor-pointer will-change-[transform,opacity]"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <PixelatedImage
             src={photo.url}
             alt={photo.caption || `Captured by ${author}`}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+            useNextImage={false}
+            theme="light"
+            pixelSize={18}
+            className="w-full h-full"
+            imgClassName="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
           />
         </motion.button>
       </div>

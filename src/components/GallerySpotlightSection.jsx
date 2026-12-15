@@ -8,6 +8,7 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
+import PixelatedImage from "./PixelatedImage";
 
 function ZoomShotCard({
   photo,
@@ -54,14 +55,16 @@ function ZoomShotCard({
       }
       className="group absolute inset-0 w-full h-full focus:outline-none cursor-pointer will-change-[transform,opacity]"
     >
-      <Image
+      <PixelatedImage
         src={photo.url}
         alt={photo.caption || `Captured by ${photo.author}`}
-        fill
         sizes="(max-width: 640px) 90vw, 820px"
         loading="lazy"
         decoding="async"
-        className="object-cover"
+        theme="dark"
+        pixelSize={18}
+        className="w-full h-full"
+        imgClassName="object-cover"
       />
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 sm:p-6 bg-gradient-to-t from-[#111113]/75 via-[#111113]/25 to-transparent flex items-end justify-between gap-4">
