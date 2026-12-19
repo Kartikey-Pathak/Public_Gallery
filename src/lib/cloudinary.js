@@ -12,6 +12,7 @@ export function uploadPhotoBuffer(buffer) {
       {
         folder: "public-gallery",
         resource_type: "image",
+        timeout: 60000,
       },
       (error, result) => {
         if (error) return reject(error);

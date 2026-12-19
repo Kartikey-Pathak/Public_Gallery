@@ -53,6 +53,10 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
   const selectedPhoto =
     selectedIndex >= 0 ? displayPhotos[selectedIndex] : null;
 
+  const handleCloseCamera = useCallback(() => {
+    setIsCameraOpen(false);
+  }, []);
+
   const handleSavedPhoto = useCallback((newPhoto) => {
     if (!newPhoto) return;
     setCommunityPhotos((prev) => [newPhoto, ...prev]);
@@ -154,7 +158,7 @@ export default function PublicGalleryApp({ initialPhotos = [] }) {
       {/* Camera Capture & Upload Modal */}
       <CameraModal
         isOpen={isCameraOpen}
-        onClose={() => setIsCameraOpen(false)}
+        onClose={handleCloseCamera}
         onSaved={handleSavedPhoto}
       />
 

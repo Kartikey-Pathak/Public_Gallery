@@ -4,6 +4,7 @@ import { getPhotosCollection } from "@/lib/mongodb";
 import { uploadPhotoBuffer } from "@/lib/cloudinary";
 
 const MAX_FILE_SIZE = 12 * 1024 * 1024; // 12 MB
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp|tiff?)$/i;
 
 function serializePhoto(doc) {
   return {
@@ -57,7 +58,12 @@ export async function POST(request) {
       );
     }
 
-    if (!file.type || !file.type.startsWith("image/")) {
+    const isImageMime = Boolean(file.type && file.type.startsWith("image/"));
+    const isUnknownMime =
+      !file.type || file.type === "application/octet-stream";
+    const isImageExt = Boolean(file.name && IMAGE_EXT_RE.test(file.name));
+
+    if (!isImageMime && !(isUnknownMime && isImageExt)) {
       return NextResponse.json(
         { error: "Only image files are supported." },
         { status: 400 }
@@ -106,7 +112,11 @@ export async function POST(request) {
     const collection = await getPhotosCollection();
     const insertResult = await collection.insertOne(doc);
 
-    revalidatePath("/");
+    try {
+      revalidatePath("/");
+    } catch (revalError) {
+      console.warn("revalidatePath('/') warning:", revalError);
+    }
 
     return NextResponse.json(
       {
