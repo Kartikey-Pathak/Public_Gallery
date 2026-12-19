@@ -448,7 +448,7 @@ const WarpText = ({
         alpha: true,
         premultipliedAlpha: true,
         antialias: true,
-        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        dpr: Math.min(window.devicePixelRatio || 1, 1.5),
       });
       gl = renderer.gl;
     } catch (error) {
@@ -526,7 +526,7 @@ const WarpText = ({
       const { width, height } = getLayoutSize();
       if (width <= 0 || height <= 0) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       lastInk = window.getComputedStyle(container).color;
       const raster = buildTextCanvas({
         container,
@@ -549,7 +549,7 @@ const WarpText = ({
       const { width, height } = getLayoutSize();
       if (width <= 0 || height <= 0) return;
 
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setSize(width, height);
       program.uniforms.uResolution.value[0] = gl.drawingBufferWidth;
       program.uniforms.uResolution.value[1] = gl.drawingBufferHeight;

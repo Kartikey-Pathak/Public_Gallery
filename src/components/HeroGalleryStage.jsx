@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, useAnimationFrame, useReducedMotion } from "motion/react";
+import { Vaso } from "vaso";
 import { NoiseBackground } from "@/components/ui/noise-background";
 import { useLenis } from "./LenisProvider";
 import ParticleText from "./ParticleText";
@@ -47,6 +48,8 @@ export default function HeroGalleryStage({
   const cardRefs = useRef([]);
   const isPausedRef = useRef(isPaused);
   isPausedRef.current = isPaused;
+  const isHeroVisibleRef = useRef(true);
+  const [isHeroVisible, setIsHeroVisible] = useState(true);
   const lenis = useLenis();
   const prefersReduced = useReducedMotion();
 
@@ -192,6 +195,21 @@ export default function HeroGalleryStage({
       isDraggingRef.current = false;
     }
   }, [isPaused]);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting;
+        isHeroVisibleRef.current = visible;
+        setIsHeroVisible(visible);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const updateSize = () => {
@@ -425,7 +443,7 @@ export default function HeroGalleryStage({
 
   // 60fps unified choreography loop: field -> stacking -> infinity / mobile curved flow
   useAnimationFrame((_, delta) => {
-    if (isPausedRef.current) return;
+    if (isPausedRef.current || !isHeroVisibleRef.current) return;
     const count = stageCards.length;
     if (count === 0) return;
 
@@ -561,12 +579,10 @@ export default function HeroGalleryStage({
           tRot = slot.tilt * (0.6 + z * 0.4);
           zIndex = Math.round(z * 100) + 10;
 
-          // Depth-of-field blur curve (skipped on mobile GPUs to keep 60fps smooth)
+          // Depth-of-field blur only for cards passing right in front of the lens
           if (!isMobile) {
-            if (z < 0.28) {
-              tBlur = ((0.28 - z) / 0.28) * 5.5;
-            } else if (z > 0.76) {
-              tBlur = ((z - 0.76) / 0.24) * 14;
+            if (z > 0.82) {
+              tBlur = ((z - 0.82) / 0.18) * 6;
             } else {
               tBlur = 0;
             }
@@ -707,7 +723,7 @@ export default function HeroGalleryStage({
       const finalScale = st.scale * st.hoverScale;
       const effectiveBlur = isMobile ? 0 : isHovered ? 0 : st.blur;
       const roundedBlur =
-        effectiveBlur > 0.3 ? Math.round(effectiveBlur * 2) / 2 : 0;
+        effectiveBlur > 0.6 ? Math.round(effectiveBlur) : 0;
 
       const perspectivePx =
         !isMobile && (currentMode === "infinity" || currentMode === "stacking")
@@ -853,129 +869,130 @@ export default function HeroGalleryStage({
             scale: isInfinity ? (isMobile ? 0.84 : 0.8) : isIntroStack ? 0.96 : 1,
           }}
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-[180] text-center px-6 py-8 max-w-[720px] mx-auto pointer-events-none"
+          className="relative z-[180] text-center px-4 sm:px-6 py-6 max-w-[760px] mx-auto pointer-events-none"
         >
-          {/* Soft paper-colored halo keeps headline razor sharp over passing cards */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-full"
-            style={{
-              background:
-                "radial-gradient(ellipse at center, rgba(243,246,244,0.92) 0%, rgba(243,246,244,0.58) 55%, transparent 100%)",
-            }}
-          />
-
-          <motion.div
-            initial={prefersReduced ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-3"
+          {/* Vaso liquid glass surface behind headline and Enter CTA over the live 3D field */}
+          <Vaso
+            depth={isInfinity ? 0 : 0.7}
+            blur={1.2}
+            dispersion={false}
+            specular={0.65}
+            light={145}
+            className="rounded-[28px] sm:rounded-[40px] px-5 py-7 sm:px-10 sm:py-8 bg-[#f3f6f4]/52"
           >
-            <h1 className="relative z-0 mx-auto w-[300px] sm:w-[440px] md:w-[540px] h-[148px] sm:h-[188px] md:h-[212px] -my-[46px] sm:-my-[56px] md:-my-[64px] text-[#111113]">
-              {titleRevealed ? (
-                <ParticleText
-                  text="Gallery"
-                  particleSize={isMobile ? 1.9 : 2.1}
-                  density={2}
-                  color="#111113"
-                  highlightColor="#ff5a36"
-                  highlightMode="motion"
-                  shape="circle"
-                  intro="gather"
-                  scatter={isMobile ? 90 : 140}
-                  gatherDuration={1450}
-                  stagger={380}
-                  clickBurst
-                  burstStrength={0.9}
-                  pointerRepel={36}
-                  repelRadius={105}
-                  idleDrift={0.55}
-                  trigger="mount"
-                  fontSize="clamp(2.875rem, 7.2vw, 4.9rem)"
-                  fontWeight={600}
-                  fontFamily="inherit"
-                  glow
-                  style={{ minHeight: 0 }}
-                  className={
-                    isIntroStack || isPaused
-                      ? "pointer-events-none"
-                      : "pointer-events-auto"
-                  }
-                />
-              ) : (
-                <span className="sr-only">Gallery</span>
-              )}
-            </h1>
-            <div className="relative z-10 mx-auto w-[90vw] max-w-[360px] sm:max-w-none sm:w-[580px] md:w-[640px] h-[108px] sm:h-[96px] md:h-[104px] -my-[24px] sm:-my-[26px] md:-my-[28px] text-[#111113]/85">
-              {titleRevealed ? (
-                <WarpText
-                  text={
-                    isMobile
-                      ? "A Public Gallery Space\nto share your stories."
-                      : "A Public Gallery Space to share your stories."
-                  }
-                  color="rgba(17, 17, 19, 0.84)"
-                  warpStrength={0.065}
-                  warpScale={1.7}
-                  speed={0.55}
-                  lens="bulge"
-                  pointerInfluence={0.36}
-                  pointerStrength={0.34}
-                  refraction={0.014}
-                  chromatic={0.22}
-                  idleDrift={0.2}
-                  ripple
-                  clickRipple
-                  intro
-                  fontSize={
-                    isMobile
-                      ? "clamp(1.28rem, 5vw, 1.5rem)"
-                      : "clamp(1.45rem, 2.35vw, 1.875rem)"
-                  }
-                  fontWeight={400}
-                  fontFamily="var(--font-instrument-serif), Georgia, serif"
-                  letterSpacing="-0.01em"
-                  lineHeight={1.15}
-                  style={{ minHeight: 0 }}
-                  className={`font-serif-italic ${
-                    isIntroStack || isPaused
-                      ? "pointer-events-none"
-                      : "pointer-events-auto"
-                  }`}
-                />
-              ) : (
-                <span className="sr-only">
-                  A Public Gallery Space to share your stories.
-                </span>
-              )}
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: isIntroStack ? 0 : 1, y: isIntroStack ? 12 : 0 }}
-            transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            onPointerDown={(e) => e.stopPropagation()}
-            className={`relative z-20 mt-7 flex justify-center ${isIntroStack ? "pointer-events-none" : "pointer-events-auto"
-              }`}
-          >
-            <NoiseBackground
-              containerClassName="w-fit p-2 rounded-full mx-auto"
-              gradientColors={[
-                "rgb(255, 100, 150)",
-                "rgb(100, 150, 255)",
-                "rgb(255, 200, 100)",
-              ]}
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 space-y-3"
             >
-              <button
-                type="button"
-                onClick={handleEnterClick}
-                className="h-full w-full cursor-pointer rounded-full active:bg-white/60 bg-linear-to-r from-neutral-100 via-neutral-100 to-white px-11 py-3 font-mono text-[13px] sm:text-[14px] font-semibold leading-none tracking-[0.18em] uppercase text-[#111113] shadow-[0px_2px_0px_0px_var(--color-neutral-50)_inset,0px_0.5px_1px_0px_var(--color-neutral-400)] transition-all duration-100 active:scale-98"
+              <h1 className="relative z-0 mx-auto w-[270px] sm:w-[440px] md:w-[520px] h-[142px] sm:h-[188px] md:h-[212px] -my-[44px] sm:-my-[56px] md:-my-[64px] text-[#111113]">
+                {titleRevealed ? (
+                  <ParticleText
+                    text="Gallery"
+                    particleSize={isMobile ? 2 : 2.3}
+                    density={3}
+                    color="#111113"
+                    highlightColor="#ff5a36"
+                    highlightMode="motion"
+                    shape="circle"
+                    intro="gather"
+                    scatter={isMobile ? 90 : 140}
+                    gatherDuration={1450}
+                    stagger={380}
+                    clickBurst
+                    burstStrength={0.9}
+                    pointerRepel={36}
+                    repelRadius={105}
+                    idleDrift={0}
+                    trigger="mount"
+                    fontSize="clamp(2.875rem, 7.2vw, 4.9rem)"
+                    fontWeight={600}
+                    fontFamily="inherit"
+                    glow={false}
+                    style={{ minHeight: 0 }}
+                    className={
+                      isIntroStack || isPaused
+                        ? "pointer-events-none"
+                        : "pointer-events-auto"
+                    }
+                  />
+                ) : (
+                  <span className="sr-only">Gallery</span>
+                )}
+              </h1>
+              <div className="relative z-10 mx-auto w-[84vw] max-w-[310px] sm:max-w-none sm:w-[540px] md:w-[600px] h-[104px] sm:h-[96px] md:h-[104px] -my-[24px] sm:-my-[26px] md:-my-[28px] text-[#111113]/85">
+                {titleRevealed ? (
+                  <WarpText
+                    text={
+                      isMobile
+                        ? "A Public Gallery Space\nto share your stories."
+                        : "A Public Gallery Space to share your stories."
+                    }
+                    color="rgba(17, 17, 19, 0.84)"
+                    warpStrength={0.055}
+                    warpScale={1.7}
+                    speed={0.5}
+                    lens="bulge"
+                    pointerInfluence={0.36}
+                    pointerStrength={0.34}
+                    refraction={0.012}
+                    chromatic={0}
+                    idleDrift={0.12}
+                    ripple
+                    clickRipple
+                    intro
+                    fontSize={
+                      isMobile
+                        ? "clamp(1.25rem, 4.8vw, 1.45rem)"
+                        : "clamp(1.45rem, 2.35vw, 1.875rem)"
+                    }
+                    fontWeight={400}
+                    fontFamily="var(--font-instrument-serif), Georgia, serif"
+                    letterSpacing="-0.01em"
+                    lineHeight={1.15}
+                    style={{ minHeight: 0 }}
+                    className={`font-serif-italic ${
+                      isIntroStack || isPaused
+                        ? "pointer-events-none"
+                        : "pointer-events-auto"
+                    }`}
+                  />
+                ) : (
+                  <span className="sr-only">
+                    A Public Gallery Space to share your stories.
+                  </span>
+                )}
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: isIntroStack ? 0 : 1, y: isIntroStack ? 12 : 0 }}
+              transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className={`relative z-20 mt-7 flex justify-center ${isIntroStack ? "pointer-events-none" : "pointer-events-auto"
+                }`}
+            >
+              <NoiseBackground
+                animating={isHeroVisible && !isPaused && !isIntroStack}
+                containerClassName="w-fit p-2 rounded-full mx-auto backdrop-blur-none bg-[#e8ecea]/90"
+                gradientColors={[
+                  "rgb(255, 100, 150)",
+                  "rgb(100, 150, 255)",
+                  "rgb(255, 200, 100)",
+                ]}
               >
-                {isInfinity ? "FIELD VIEW" : isStacking ? "ENTERING…" : "ENTER"}
-              </button>
-            </NoiseBackground>
-          </motion.div>
+                <button
+                  type="button"
+                  onClick={handleEnterClick}
+                  className="h-full w-full cursor-pointer rounded-full active:bg-white/60 bg-linear-to-r from-neutral-100 via-neutral-100 to-white px-11 py-3 font-mono text-[13px] sm:text-[14px] font-semibold leading-none tracking-[0.18em] uppercase text-[#111113] shadow-[0px_2px_0px_0px_var(--color-neutral-50)_inset,0px_0.5px_1px_0px_var(--color-neutral-400)] transition-all duration-100 active:scale-98"
+                >
+                  {isInfinity ? "FIELD VIEW" : isStacking ? "ENTERING…" : "ENTER"}
+                </button>
+              </NoiseBackground>
+            </motion.div>
+          </Vaso>
         </motion.div>
 
         {/* Bottom quiet hint */}

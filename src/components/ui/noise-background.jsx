@@ -61,12 +61,25 @@ export function NoiseBackground({
 
   const velocityRef = useRef({ x: 0, y: 0 });
   const lastDirectionChangeRef = useRef(0);
+  const boundsRef = useRef({ width: 200, height: 52 });
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    x.set(rect.width / 2);
-    y.set(rect.height / 2);
+    const el = containerRef.current;
+    if (!el) return;
+    const syncBounds = () => {
+      boundsRef.current = {
+        width: el.clientWidth || 200,
+        height: el.clientHeight || 52,
+      };
+    };
+    syncBounds();
+    x.set(boundsRef.current.width / 2);
+    y.set(boundsRef.current.height / 2);
+
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(syncBounds);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [x, y]);
 
   const generateRandomVelocityRef = useRef(() => {
@@ -93,9 +106,8 @@ export function NoiseBackground({
   useAnimationFrame((time) => {
     if (!animating || !containerRef.current) return;
 
-    const rect = containerRef.current.getBoundingClientRect();
-    const maxX = rect.width;
-    const maxY = rect.height;
+    const maxX = boundsRef.current.width;
+    const maxY = boundsRef.current.height;
 
     if (time - lastDirectionChangeRef.current > 1500 + Math.random() * 1500) {
       velocityRef.current = generateRandomVelocityRef.current();
